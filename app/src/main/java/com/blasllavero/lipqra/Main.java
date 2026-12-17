@@ -511,6 +511,8 @@ public class Main extends Activity {
   }
 
   void settings() {
+    modelStatus = null;
+    releaseDownloader();
     stop();
     ScrollView scroll = new ScrollView(this);
     LinearLayout l = group(true);
@@ -693,6 +695,8 @@ public class Main extends Activity {
 
   void startSession(boolean system) {
     if (!foreground || active) return;
+    modelStatus = null;
+    releaseDownloader();
     active = true;
     int id = ++generation;
     systemSpeech = system;
@@ -738,8 +742,87 @@ public class Main extends Activity {
     if (complete && active && readCaptions) reader.say(words, language());
   }
 
+  Intent speechIntent() {
+    Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language());
+    intent.putExtra(
+        RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+    intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+    return intent;
+  }
+
+  SpeechRecognizer downloader;
+  String modelStatus;
+
+  void releaseDownloader() {
+    SpeechRecognizer old = downloader;
+    downloader = null;
+    if (old != null) old.destroy();
+  }
+
+  void modelUpdate(SpeechRecognizer owner, String text, boolean done) {
+    if (owner != downloader || isDestroyed()) return;
+    modelStatus = language() + " · " + text;
+    if (foreground && !active) caption.setText(modelStatus);
+    if (done) releaseDownloader();
+  }
+
+  void downloadModel() {
+    if (!foreground || active || Build.VERSION.SDK_INT < 33) return;
+    releaseDownloader();
+    try {
+      SpeechRecognizer owner = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+      downloader = owner;
+      modelUpdate(owner, msg(29), false);
+      if (Build.VERSION.SDK_INT >= 34) {
+        owner.triggerModelDownload(
+            speechIntent(),
+            getMainExecutor(),
+            new ModelDownloadListener() {
+              public void onProgress(int percent) {
+                modelUpdate(owner, msg(28) + " · " + percent + "%", false);
+              }
+
+              public void onSuccess() {
+                modelUpdate(owner, msg(30), true);
+              }
+
+              public void onScheduled() {
+                modelUpdate(owner, msg(29), true);
+              }
+
+              public void onError(int code) {
+                if (owner != downloader) return;
+                if (code == SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS)
+                  requestOnly(owner);
+                else modelUpdate(owner, msg(31) + " (" + code + ") " + msg(32), true);
+              }
+            });
+      } else requestOnly(owner);
+    } catch (RuntimeException e) {
+      releaseDownloader();
+      modelStatus = msg(31) + " · " + msg(32);
+      caption.setText(modelStatus);
+    }
+  }
+
+  void requestOnly(SpeechRecognizer owner) {
+    try {
+      owner.triggerModelDownload(speechIntent());
+      modelUpdate(owner, msg(29), false);
+      handler.postDelayed(
+          () -> {
+            if (downloader == owner) releaseDownloader();
+          },
+          60000);
+    } catch (RuntimeException e) {
+      modelUpdate(owner, msg(31) + " · " + msg(32), true);
+    }
+  }
+
   void speechFailure(int id, int code) {
     if (id != generation) return;
+    boolean download = SpeechPolicy.download(systemSpeech, code, Build.VERSION.SDK_INT);
     boolean offer =
         SpeechPolicy.offer(systemSpeech, code) && SpeechRecognizer.isRecognitionAvailable(this);
     String reason = msg(code == 12 ? 20 : code == 13 ? 21 : code == 9 ? 12 : 27);
@@ -754,9 +837,17 @@ public class Main extends Activity {
             .setTitle(detail)
             .setNegativeButton(android.R.string.cancel, null)
             .setNeutralButton(t(2), (d, w) -> settings());
+    if (download)
+      dialog.setNeutralButton(
+          msg(28),
+          (d, w) -> {
+            if (generation == stopped) downloadModel();
+          });
+    String hint = code == 13 && !download ? msg(32) : "";
+    if (!hint.isEmpty()) dialog.setMessage(hint);
     if (offer)
       dialog
-          .setMessage(msg(22))
+          .setMessage(hint.isEmpty() ? msg(22) : hint + "\n\n" + msg(22))
           .setPositiveButton(
               msg(23),
               (d, w) -> {
@@ -826,11 +917,7 @@ public class Main extends Activity {
             : SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
     final SpeechRecognizer owner = speech;
     status.setText(msg(13) + " · " + mode() + " · " + language());
-    Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language());
-    intent.putExtra(
-        RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-    intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+    Intent intent = speechIntent();
     speech.setRecognitionListener(
         new RecognitionListener() {
           void phase(String label) {
@@ -1073,6 +1160,7 @@ public class Main extends Activity {
   protected void onResume() {
     super.onResume();
     foreground = true;
+    if (!active && modelStatus != null) caption.setText(modelStatus);
     if (afterLogin != null) {
       Runnable task = afterLogin;
       afterLogin = null;
@@ -1091,6 +1179,7 @@ public class Main extends Activity {
   }
 
   protected void onDestroy() {
+    releaseDownloader();
     plan.cancelLogin();
     auth.shutdownNow();
     uploads.shutdownNow();
