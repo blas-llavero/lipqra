@@ -4,7 +4,7 @@
 
 # LIPQRA
 
-**Lip Interpretation and Processing for Quality Real-time Assistance** is an experimental Android captioning app. It displays speech below or over the camera preview and can read completed captions through headphones. Local recognition uses audio. The optional OpenAI mode also sends a sequence of mouth-area images. A benefit from these images has not yet been measured.
+**Lip Interpretation and Processing for Quality Real-time Assistance** is an experimental Android captioning app. It displays speech below or over the camera preview and can read completed captions through headphones. The default camera-only mode learns a personal vocabulary. Optional speech recognition uses audio. The optional OpenAI mode also sends a sequence of mouth-area images. A benefit from these images has not yet been measured.
 
 ## Watch in English
 
@@ -15,14 +15,29 @@
 
 ## Download and install on Android
 
-**APK location** — Use the supplied **LIPQRA-0.1.7-alpha.apk** or open the [Android build runs](https://github.com/blas-llavero/lipqra/actions/workflows/android.yml). On a successful run, sign in, open **Artifacts**, download **LIPQRA-Android** and extract the ZIP. The APK is usually in **Files → Downloads** or the extracted folder under it. A directly downloaded APK normally lands at `/storage/emulated/0/Download/LIPQRA-0.1.7-alpha.apk`.
+**APK location** — Use the supplied **LIPQRA-0.1.8-alpha.apk** or open the [Android build runs](https://github.com/blas-llavero/lipqra/actions/workflows/android.yml). On a successful run, sign in, open **Artifacts**, download **LIPQRA-Android** and extract the ZIP. The APK is usually in **Files → Downloads** or the extracted folder under it. A directly downloaded APK normally lands at `/storage/emulated/0/Download/LIPQRA-0.1.8-alpha.apk`.
 
-1. Use Android 12 or later with a front or rear camera and microphone. Caption playback requires Android 13 or later.
+1. Use Android 12 or later with a front or rear camera and, for audio modes only, a microphone. Caption playback requires Android 13 or later.
 2. In Files, tap the APK. If prompted, allow installation from this particular app only if you trust the source.
 3. Tap **Install**, then **Open**. Turn off the temporary installation permission afterwards. To relaunch, tap **LIPQRA** in the app drawer.
 4. This alpha uses a test key. Separate build machines generate different keys. Android may require uninstalling an earlier test build, which erases local settings. This build uses `com.blasllavero.lipqra`. Android treats it as a new installation alongside the earlier `io.lipqra` build. Settings, permissions and sessions do not migrate. Open the new build from the installer to avoid mixing them up.
 
-## How to use
+## Silent lip reading · experimental
+
+The default mode uses the camera only, even after upgrading from 0.1.7. No microphone, speech service, cloud inference or account is needed. This is a personal gesture matcher for previously taught expressions. It cannot transcribe arbitrary silent speech.
+
+1. Choose a language for the vocabulary. Tap **Start** and allow camera access. The front camera is preferred. Keep the phone steady, use even light and fill the center box with your mouth. Keep your head still.
+2. Tap **+ Teach**, type a short expression and tap **Start**. Relax your lips. When prompted, mouth the expression silently for about one second, then pause for a second. Repeat at **2/2**. Inconsistent samples require a new pair.
+3. After the check mark, repeat the expression without touching the screen. Teach a second visually distinct expression and alternate between them. The bar measures motion in the box. It cannot confirm that a face or lips are present.
+4. **Saved** lists up to 24 labels per language. Tap a label to delete it before retraining. The app stores text and two sequences of quantized brightness changes per label in private app storage excluded from backup. No video files are saved. Switching cameras cancels any unfinished training.
+5. On a device, test with microphone permission denied and airplane mode on. Include stillness, head motion and an untaught word. Record incorrect matches as well as misses. Similar mouth shapes, changing light, camera movement and a small vocabulary can produce false matches. A single saved label is particularly easy to trigger.
+
+Synthetic tests cover motion segmentation, time warping, lighting changes, storage and ambiguity. Accuracy on real speakers has not been measured. The matcher compares changes on a 12 × 8 grid using dynamic time warping. It does not identify individuals or track a face.
+
+## Optional audio modes
+
+Clear **Silent lip reading** in Settings before using these modes. The bundled videos describe audio-assisted use and play muted in silent mode.
+
 
 The first launch after a fresh installation plays the introduction once in your device language, with English as the fallback. Close it with × or Back, or let it finish. Reopen it anytime with **What is the app for?** Clearing app data resets this preference.
 
@@ -53,7 +68,7 @@ This experimental implementation follows the [open-source authorization flow](ht
 
 ### Camera troubleshooting
 
-The rear camera is selected on a fresh launch when available. Switching keeps local speech recognition running and clears buffered images. In Realtime mode a partial audio clip is discarded and a new three-second clip starts. Previously sent requests cannot be recalled.
+The front camera is preferred for silent use. Switching keeps local speech recognition running and clears buffered images. In Realtime mode a partial audio clip is discarded and a new three-second clip starts. Previously sent requests cannot be recalled.
 
 Camera2 preview is independent of speech recognition. If the camera is moving but captions are unavailable, check microphone permission and install a supported on-device language pack. Error 12 means the language is unsupported and 13 means the model is unavailable. For local error 13 on Android 13 or later, select **Download model**. Approve any system prompt. Android 14 and later can report progress and completion if the provider supports it. A requested or scheduled download may still be pending. Tap **Start** again when ready. Android 12 requires manual installation through the speech provider. LIPQRA retries without the region code for an unsupported language. If local recognition still fails, capture stops. You can change **Spoken language** or, when offered, allow the default Android speech service for this session only. That service may transmit audio over the internet. This fallback bypasses ChatGPT review and the Realtime relay. For offline use, decline it. Speak audibly and wait for Listening. The speech and processing indicators reflect Android callbacks, not lip detection. The app retries a stalled camera and hides its last frame when stopped. If preview fails, close other camera apps and tap Start again.
 
@@ -80,7 +95,7 @@ python -m uvicorn relay:app --host 127.0.0.1 --port 8000 --no-access-log
 
 ## Limitations and validation
 
-The guide is fixed. There is no automatic face tracking, trained silent lip decoder, speaker separation or verified accuracy improvement. Independent clips may cut words. Slow requests can cause skipped clips. Do not rely on captions for critical decisions.
+The guide is fixed. There is no automatic face tracking, open-vocabulary silent speech decoder, speaker separation or verified accuracy improvement. Independent clips may cut words. Slow requests can cause skipped clips. Do not rely on captions for critical decisions.
 
 Local build, APK signature and seven tests passed with simulated provider responses. The JVM suite also checks PKCE and synthetic signed identity tokens. Physical device trials, live ChatGPT sign-in, live API testing and multilingual accuracy evaluation remain pending. Test Stop, leaving the app, Bluetooth disconnect, missing voices, large text and both navigation modes. Use consenting volunteers and reference transcripts to compare word error rates and delay with and without visual context.
 
@@ -93,10 +108,10 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 bash build.sh
 # Optional JVM checks download a checksum-pinned JSON test dependency
 bash tests/run.sh
-python3 media/verify.py LIPQRA-0.1.7-alpha.apk
+python3 media/verify.py LIPQRA-0.1.8-alpha.apk
 # Optional tests after creating the server environment above
 server/.venv/bin/python -m pip install httpx
 (cd server && .venv/bin/python -m unittest -v)
 ```
 
-The output is **LIPQRA-0.1.7-alpha.apk** in the project root. Keep the generated test key private. Use protected release signing before public distribution.
+The output is **LIPQRA-0.1.8-alpha.apk** in the project root. Keep the generated test key private. Use protected release signing before public distribution.

@@ -71,6 +71,7 @@ public final class HelpPlayer extends Activity {
         });
     video.setOnPreparedListener(
         mp -> {
+          if (intent.getBooleanExtra("mute", false)) mp.setVolume(0, 0);
           prepared = true;
           if (position > 0) video.seekTo(position);
           if (visible && play) video.start();

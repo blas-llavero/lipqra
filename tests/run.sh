@@ -12,3 +12,5 @@ javac -d out/tests app/src/main/java/com/blasllavero/lipqra/LensChoice.java test
 java -cp out/tests com.blasllavero.lipqra.LensChoiceTest
 javac -d out/tests app/src/main/java/com/blasllavero/lipqra/SpeechPolicy.java tests/SpeechPolicyTest.java
 java -ea -cp out/tests com.blasllavero.lipqra.SpeechPolicyTest
+javac -d out/tests app/src/main/java/com/blasllavero/lipqra/VisualWords.java tests/VisualWordsTest.java
+java -ea -cp out/tests com.blasllavero.lipqra.VisualWordsTest

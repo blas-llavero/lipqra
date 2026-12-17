@@ -42,6 +42,7 @@ final class LiveCamera implements TextureView.SurfaceTextureListener {
   private int epoch, retries;
   private boolean enabled, frameAvailable;
 
+  long serial;
   boolean hasFrame() {
     return enabled && frameAvailable;
   }
@@ -236,6 +237,7 @@ final class LiveCamera implements TextureView.SurfaceTextureListener {
 
   public void onSurfaceTextureUpdated(SurfaceTexture s) {
     if (!enabled || session == null) return;
+    serial++;
     frameAvailable = true;
     lastFrame = SystemClock.elapsedRealtime();
     retries = 0;

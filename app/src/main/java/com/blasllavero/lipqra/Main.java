@@ -89,6 +89,10 @@ public class Main extends Activity {
 
   void switchCamera() {
     if (!lens.switchLens()) return;
+    if (silent) {
+      resetVisual();
+      prompt();
+    }
     frames.clear();
     captionSequence++;
     busy = false;
@@ -100,7 +104,8 @@ public class Main extends Activity {
     lensToast = Toast.makeText(this, msg(lens.front() ? 18 : 19), Toast.LENGTH_SHORT);
     lensToast.show();
     if (active) {
-      if (reviewing || cloud) status.setText(t(16) + " · " + mode() + " · " + language());
+      if (!silent && (reviewing || cloud))
+        status.setText(t(16) + " · " + mode() + " · " + language());
       camera.start();
     }
   }
@@ -288,6 +293,9 @@ public class Main extends Activity {
       throw new IllegalStateException(e);
     }
     prefs = getPreferences(0);
+    silent = prefs.getBoolean("silent", true);
+    LiveCamera.detect(this, lens);
+    if (silent && lens.canSwitch() && !lens.front()) lens.switchLens();
     plan = new Plan(this);
     review = !plan.active().isEmpty() && prefs.getBoolean("review", false);
     ui = prefs.getInt("ui", 0);
@@ -352,7 +360,191 @@ public class Main extends Activity {
     row.addView(v, p);
   }
 
+  boolean silent;
+  VisualWords visual = new VisualWords();
+  ProgressBar meter;
+  Button saved;
+  String teaching, pendingTeaching;
+  float[][] first;
+  long seen, previous;
+  final Bitmap small = Bitmap.createBitmap(144, 192, Bitmap.Config.ARGB_8888);
+  final int[] pixels = new int[72 * 48];
+
+  android.util.AtomicFile vocabulary() {
+    return new android.util.AtomicFile(new File(getNoBackupFilesDir(), "visual1-" + language()));
+  }
+
+  void loadWords() {
+    visual = new VisualWords();
+    try (DataInputStream in =
+        new DataInputStream(new BufferedInputStream(vocabulary().openRead()))) {
+      visual.read(in);
+    } catch (FileNotFoundException empty) {
+    } catch (IOException ex) {
+      Toast.makeText(this, msg(43), Toast.LENGTH_LONG).show();
+    }
+  }
+
+  boolean saveWords() {
+    android.util.AtomicFile file = vocabulary();
+    FileOutputStream stream = null;
+    try {
+      stream = file.startWrite();
+      DataOutputStream out = new DataOutputStream(new BufferedOutputStream(stream));
+      visual.write(out);
+      out.flush();
+      file.finishWrite(stream);
+      saved.setText(msg(35) + " · " + visual.bank.size());
+      return true;
+    } catch (IOException ex) {
+      file.failWrite(stream);
+      loadWords();
+      caption.setText(msg(43));
+      return false;
+    }
+  }
+
+  void manage() {
+    if (visual.bank.isEmpty()) {
+      teach();
+      return;
+    }
+    String[] words = visual.bank.keySet().toArray(new String[0]);
+    new AlertDialog.Builder(this)
+        .setTitle(msg(35) + " · " + language())
+        .setItems(
+            words,
+            (d, i) ->
+                new AlertDialog.Builder(this)
+                    .setTitle(words[i])
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(
+                        msg(41),
+                        (a, b) -> {
+                          visual.bank.remove(words[i]);
+                          if (saveWords()) caption.setText(msg(36));
+                        })
+                    .show())
+        .setNegativeButton(android.R.string.cancel, null)
+        .show();
+  }
+
+  void resetVisual() {
+    visual.reset();
+    first = null;
+    teaching = null;
+    seen = previous = 0;
+    if (meter != null) meter.setProgress(0);
+  }
+
+  void teach() {
+    if (visual.bank.size() >= VisualWords.LIMIT) {
+      Toast.makeText(this, msg(35) + " · 24/24", Toast.LENGTH_LONG).show();
+      manage();
+      return;
+    }
+    resetVisual();
+    EditText input = new EditText(this);
+    input.setSingleLine();
+    input.setFilters(
+        new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(48)});
+    input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+    input.setSaveEnabled(false);
+    AlertDialog dialog =
+        new AlertDialog.Builder(this)
+            .setTitle(msg(34) + " · " + language())
+            .setMessage(msg(36))
+            .setView(input)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(t(3), null)
+            .show();
+    dialog
+        .getButton(-1)
+        .setOnClickListener(
+            v -> {
+              String word = input.getText().toString().trim();
+              if (word.isEmpty() || visual.bank.containsKey(word)) {
+                input.setError(word.isEmpty() ? msg(34) : msg(35));
+                return;
+              }
+              dialog.dismiss();
+              resetVisual();
+              teaching = word;
+              if (!active) start();
+              else prompt();
+            });
+  }
+
+  void prompt() {
+    caption.setText(
+        teaching == null ? msg(36) : teaching + " · " + (first == null ? "1" : "2") + "/2");
+  }
+
+  void processGesture(float[][] clip) {
+    if (clip.length == 0) {
+      caption.setText(msg(40) + (teaching == null ? "" : " · " + teaching));
+      return;
+    }
+    if (teaching == null) {
+      String word = visual.match(clip);
+      caption.setText(word == null ? msg(40) : word);
+      return;
+    }
+    if (first == null) {
+      first = clip;
+      prompt();
+      return;
+    }
+    if (VisualWords.cost(first, clip) >= .46) {
+      first = null;
+      caption.setText(msg(40) + "\n" + teaching + " · 1/2");
+      return;
+    }
+    visual.bank.put(teaching, new float[][][] {first, clip});
+    if (saveWords()) caption.setText(msg(35) + " ✓ " + teaching + "\n" + msg(38));
+    first = null;
+    teaching = null;
+  }
+
+  void scan(int id) {
+    if (id != generation || !silent || !active) return;
+    handler.postDelayed(() -> scan(id), 65);
+    if (!camera.hasFrame() || !preview.isAvailable() || seen == camera.serial) {
+      if (previous != 0 && SystemClock.elapsedRealtime() - previous > 500) {
+        meter.setProgress(0);
+        status.setText(msg(13));
+        visual.reset();
+        previous = 0;
+      }
+      return;
+    }
+    seen = camera.serial;
+    long now = SystemClock.elapsedRealtime();
+    if (now - previous > 350) visual.reset();
+    previous = now;
+    try {
+      if (preview.getBitmap(small) == null) return;
+      small.getPixels(pixels, 0, 72, 36, 72, 72, 48);
+    } catch (IllegalStateException unavailable) {
+      visual.reset();
+      return;
+    }
+    float[] f = VisualWords.features(pixels);
+    float[][] clip = visual.push(f);
+    meter.setProgress(Math.min(100, (int) (visual.motion * 350)));
+    int phase = f == null ? 42 : visual.rest == null ? 37 : visual.recording ? 39 : 38;
+    if (clip != null && (teaching != null || !visual.bank.isEmpty())) processGesture(clip);
+    String action = teaching == null && visual.bank.isEmpty() ? msg(34) : msg(phase);
+    String text =
+        action
+            + " · "
+            + language()
+            + (teaching == null ? "" : " · " + (first == null ? 1 : 2) + "/2");
+    if (!text.contentEquals(status.getText())) status.setText(text);
+  }
+
   void home() {
+    if (silent) loadWords();
     LinearLayout root = group(true);
     root.setBackgroundColor(ink);
     root.setLayoutDirection(ui == 6 ? 1 : 0);
@@ -389,7 +581,7 @@ public class Main extends Activity {
     root.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
     LiveCamera.detect(this, lens);
     installPreview();
-    if (cloud || review)
+    if (silent || cloud || review)
       stage.addView(
           new View(this) {
             protected void onDraw(Canvas c) {
@@ -426,6 +618,23 @@ public class Main extends Activity {
               if (active) stop();
               else begin();
             });
+    if (silent) {
+      meter = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+      meter.setProgressTintList(android.content.res.ColorStateList.valueOf(mint));
+      root.addView(meter, -1, dp(9));
+      LinearLayout tools = group(false);
+      cell(tools, button("+ " + msg(34), false, v -> teach()));
+      saved =
+          button(
+              msg(35) + " · " + visual.bank.size(),
+              false,
+              v -> {
+                resetVisual();
+                manage();
+              });
+      cell(tools, saved);
+      root.addView(tools, -1, -2);
+    }
     root.addView(toggle, -1, -2);
     LinearLayout row = group(false);
     root.addView(row, -1, -2);
@@ -437,6 +646,12 @@ public class Main extends Activity {
   }
 
   void ready() {
+    if (silent) {
+      status.setText(msg(33) + " · " + language());
+      caption.setText(msg(36));
+      toggle.setText(t(3));
+      return;
+    }
     status.setText(labels.get(spoken)[1] + " · " + (review ? "ChatGPT" : mode()));
     caption.setText(t(13));
     toggle.setText(t(3));
@@ -465,6 +680,7 @@ public class Main extends Activity {
     }
     Intent player = new Intent(this, HelpPlayer.class);
     player.putExtra("video", id);
+    player.putExtra("mute", silent);
     player.putExtra("title", row[which]);
     startActivityForResult(player, which);
   }
@@ -517,6 +733,8 @@ public class Main extends Activity {
     ScrollView scroll = new ScrollView(this);
     LinearLayout l = group(true);
     scroll.addView(l);
+    CheckBox localVisual = check(l, msg(33), silent);
+    l.addView(label(msg(36), 14));
     boolean signed = !plan.active().isEmpty();
     Button login = button(signing ? getString(android.R.string.cancel) : msg(0), true, null);
     l.addView(login, -1, -2);
@@ -562,6 +780,17 @@ public class Main extends Activity {
           if (on) online.setChecked(false);
         });
     net.addView(label(t(11), 15));
+    Runnable choices =
+        () -> {
+          boolean audio = !localVisual.isChecked();
+          inspect.setEnabled(audio);
+          online.setEnabled(audio);
+          read.setEnabled(audio && Build.VERSION.SDK_INT >= 33);
+          login.setEnabled(audio);
+          net.setVisibility(audio && online.isChecked() ? 0 : 8);
+        };
+    localVisual.setOnCheckedChangeListener((v, on) -> choices.run());
+    choices.run();
     EditText url = new EditText(this);
     url.setHint("https://…/caption");
     url.setSingleLine();
@@ -612,7 +841,7 @@ public class Main extends Activity {
             v -> {
               String endpoint = url.getText().toString().trim(),
                   value = key.getText().toString().trim();
-              if (online.isChecked())
+              if (!localVisual.isChecked() && online.isChecked())
                 try {
                   URL u = new URL(endpoint);
                   if (!"https".equals(u.getProtocol())
@@ -626,11 +855,13 @@ public class Main extends Activity {
                 }
               ui = a.getSelectedItemPosition();
               spoken = b.getSelectedItemPosition();
-              cloud = online.isChecked();
-              review = !cloud && inspect.isChecked() && !plan.active().isEmpty();
+              silent = localVisual.isChecked();
+              prefs.edit().putBoolean("silent", silent).apply();
+              cloud = !silent && online.isChecked();
+              review = !silent && !cloud && inspect.isChecked() && !plan.active().isEmpty();
               prefs.edit().putBoolean("review", review).apply();
               overlay = over.isChecked();
-              readCaptions = read.isChecked();
+              readCaptions = !silent && read.isChecked();
               token = cloud ? value : "";
               prefs
                   .edit()
@@ -648,6 +879,10 @@ public class Main extends Activity {
   }
 
   void begin() {
+    if (silent) {
+      start();
+      return;
+    }
     if (signing) {
       status.setText(msg(13));
       return;
@@ -679,9 +914,11 @@ public class Main extends Activity {
   void start() {
     if (!foreground || active) return;
     voice.stop();
-    for (String p : permissions)
+    String[] needed = silent ? new String[] {CAMERA} : permissions;
+    for (String p : needed)
       if (checkSelfPermission(p) != 0) {
-        requestPermissions(permissions, 12);
+        pendingTeaching = silent ? teaching : null;
+        requestPermissions(needed, 12);
         return;
       }
     startSession();
@@ -700,7 +937,7 @@ public class Main extends Activity {
     active = true;
     int id = ++generation;
     systemSpeech = system;
-    reviewing = review && !system;
+    reviewing = !silent && review && !system;
     toggle.setText(t(4));
     caption.setText("…");
     status.setText(t(16) + " · " + mode() + " · " + language());
@@ -710,6 +947,12 @@ public class Main extends Activity {
     if (wasFront != lens.front()) installPreview();
     refreshLensButton();
     camera.start();
+    if (silent) {
+      status.setText(msg(37));
+      prompt();
+      scan(id);
+      return;
+    }
     if (checkSelfPermission(RECORD_AUDIO) != 0) {
       stop();
       status.setText(msg(12));
@@ -729,10 +972,16 @@ public class Main extends Activity {
   public void onRequestPermissionsResult(int code, String[] p, int[] result) {
     super.onRequestPermissionsResult(code, p, result);
     if (code != 12) return;
+    String requestedWord = pendingTeaching;
+    pendingTeaching = null;
     if (checkSelfPermission(CAMERA) == 0) {
+      if (silent) teaching = requestedWord;
       if (foreground) startSession();
       else resumeAfterGrant = true;
-    } else status.setText(msg(12));
+    } else {
+      resetVisual();
+      status.setText(silent ? msg(44) : msg(12));
+    }
   }
 
   void display(String words, boolean complete) {
@@ -1136,6 +1385,9 @@ public class Main extends Activity {
   }
 
   void stop() {
+    resetVisual();
+    small.eraseColor(Color.BLACK);
+    Arrays.fill(pixels, 0);
     ++generation;
     active = false;
     systemSpeech = false;
