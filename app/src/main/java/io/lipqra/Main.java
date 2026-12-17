@@ -217,12 +217,42 @@ public class Main extends Activity {
     toggle.setText(t(3));
   }
 
+  private String[] deviceLanguage() {
+    String language =
+        android.content.res.Resources.getSystem()
+            .getConfiguration()
+            .getLocales()
+            .get(0)
+            .getLanguage();
+    for (String[] row : labels) if (row[0].startsWith(language + "-")) return row;
+    return labels.get(0);
+  }
+
   void guide(int which) {
     stop();
-    Locale loc = Locale.getDefault();
-    String[] selected = labels.get(0);
-    for (String[] a : labels) if (a[0].startsWith(loc.getLanguage() + "-")) selected = a;
-    final String[] row = selected;
+    String[] row = deviceLanguage();
+    String name =
+        (which == 5 ? "purpose_" : "guide_") + Locale.forLanguageTag(row[0]).getLanguage();
+    int id = getResources().getIdentifier(name, "raw", getPackageName());
+    if (id == 0) {
+      showText(which);
+      return;
+    }
+    Intent player = new Intent(this, HelpPlayer.class);
+    player.putExtra("video", id);
+    player.putExtra("title", row[which]);
+    startActivityForResult(player, which);
+  }
+
+  @Override
+  protected void onActivityResult(int request, int result, Intent data) {
+    super.onActivityResult(request, result, data);
+    if ((request == 5 || request == 6) && result == RESULT_FIRST_USER) showText(request);
+  }
+
+  void showText(int which) {
+    stop();
+    final String[] row = deviceLanguage();
     new AlertDialog.Builder(this)
         .setTitle(row[which])
         .setMessage(row[which + 8])

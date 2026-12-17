@@ -4,7 +4,7 @@
 
 ## Download and install on Android
 
-**APK location** — Use the supplied **LIPQRA-0.1.1-alpha.apk** or open the [Android build runs](https://github.com/blas-llavero/lipqra/actions/workflows/android.yml). On a successful run, sign in, open **Artifacts**, download **LIPQRA-Android** and extract the ZIP. The APK is usually in **Files → Downloads** or the extracted folder under it. A directly downloaded APK normally lands at `/storage/emulated/0/Download/LIPQRA-0.1.1-alpha.apk`.
+**APK location** — Use the supplied **LIPQRA-0.1.2-alpha.apk** or open the [Android build runs](https://github.com/blas-llavero/lipqra/actions/workflows/android.yml). On a successful run, sign in, open **Artifacts**, download **LIPQRA-Android** and extract the ZIP. The APK is usually in **Files → Downloads** or the extracted folder under it. A directly downloaded APK normally lands at `/storage/emulated/0/Download/LIPQRA-0.1.2-alpha.apk`.
 
 1. Use Android 12 or later with a rear camera and microphone. Caption playback requires Android 13 or later.
 2. In Files, tap the APK. If prompted, allow installation from this particular app only if you trust the source.
@@ -18,7 +18,7 @@
 3. For the first test leave OpenAI off. Tap **Save** or use **Start** from the main screen. Allow camera and microphone access. On-device recognition requires a compatible Android speech service and the corresponding offline language pack.
 4. Aim at one consenting speaker. In cloud mode keep the lips inside the outlined area. Speak one at a time. Check uncertain names, numbers and instructions with the speaker.
 5. Scroll longer captions as needed. **Stop** clears the screen and releases capture. Leaving the app also stops capture. A request already transmitted cannot be recalled.
-6. **What is the app for?** and **How to use the app** open text guides in the device language with English fallback. **Read aloud** uses Android speech synthesis and may use the speaker. Videos await approval and are excluded from this repository.
+6. **What is the app for?** and **How to use the app** play the [approved help videos](media/README.md) offline in landscape. The player uses the device language with English fallback, independently of the recognition language. Tap the video for playback controls. Use × or Back to close. Capture stops before playback. Tap Start to resume capture afterwards. A text guide with Read aloud is available if playback fails. The films use Android media output, which may be the loudspeaker.
 
 The ten choices are English, Catalan, Spanish, French, Portuguese, Russian, Arabic, Mandarin Chinese, Hindi and Bengali. Captions follow the spoken language. Device support varies. The layout reserves navigation, gesture and display cutout space.
 
@@ -57,14 +57,15 @@ Local build, APK signature and seven tests passed with simulated provider respon
 
 ## Build from source
 
-Open the root in VS Code. Use Bash, JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.0. On Windows use WSL with the Linux SDK. The script compiles Java, builds DEX, packages text assets, aligns, signs and verifies one APK.
+Open the root in VS Code. Use Bash, JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.0. On Windows use WSL with the Linux SDK. The script compiles Java, builds DEX, packages text and video resources, aligns, signs and verifies one APK.
 
 ```bash
 export ANDROID_HOME="$HOME/Android/Sdk"
 bash build.sh
+python3 media/verify.py LIPQRA-0.1.2-alpha.apk
 # Optional tests after creating the server environment above
 server/.venv/bin/python -m pip install httpx
 (cd server && .venv/bin/python -m unittest -v)
 ```
 
-The output is **LIPQRA-0.1.1-alpha.apk** in the project root. Keep the generated test key private. Use protected release signing before public distribution.
+The output is **LIPQRA-0.1.2-alpha.apk** in the project root. Keep the generated test key private. Use protected release signing before public distribution.

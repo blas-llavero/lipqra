@@ -4,6 +4,8 @@ out/
 *.jks
 *.keystore
 *.mp4
+!app/src/main/res/raw/guide_??.mp4
+!app/src/main/res/raw/purpose_??.mp4
 *.wav
 *.webp
 *.png

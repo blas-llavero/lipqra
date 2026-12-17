@@ -1,0 +1,29 @@
+1
+00:00:00,000 --> 00:00:04,105
+Ask permission before using
+the camera and microphone.
+
+2
+00:00:04,125 --> 00:00:07,355
+In Settings, choose the spoken language.
+
+3
+00:00:07,375 --> 00:00:10,522
+Tap Start and allow both permissions.
+
+4
+00:00:10,542 --> 00:00:15,647
+Online, frame the lips. The app
+combines images and sound.
+
+5
+00:00:15,667 --> 00:00:19,188
+For spoken captions, connect headphones.
+
+6
+00:00:19,208 --> 00:00:23,897
+On Android thirteen or later, turn on caption playback.
+
+7
+00:00:23,917 --> 00:00:27,772
+Check unclear words. Tap Stop to finish.

@@ -1,0 +1,31 @@
+1
+00:00:00,000 --> 00:00:03,522
+Con el ruido del tren, no oye al revisor.
+
+2
+00:00:03,542 --> 00:00:06,147
+¿Dónde hace el transbordo?
+
+3
+00:00:06,167 --> 00:00:08,938
+Con permiso, enfoca los labios.
+
+4
+00:00:08,958 --> 00:00:11,980
+«Vía cuatro». Ya lo sabe.
+
+5
+00:00:12,000 --> 00:00:15,147
+En el trabajo, todos hablan a la vez.
+
+6
+00:00:15,167 --> 00:00:17,813
+No puede terminar el informe.
+
+7
+00:00:17,833 --> 00:00:21,355
+Hablan por turnos. Lee «Envíalo hoy».
+
+8
+00:00:21,375 --> 00:00:24,105
+Envía el informe a tiempo.

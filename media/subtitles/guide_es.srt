@@ -1,0 +1,29 @@
+1
+00:00:00,000 --> 00:00:03,438
+Pide permiso para usar la cámara y el micrófono.
+
+2
+00:00:03,458 --> 00:00:06,897
+En Ajustes, elige el idioma de la conversación.
+
+3
+00:00:06,917 --> 00:00:10,147
+Pulsa Iniciar y concede ambos permisos.
+
+4
+00:00:10,167 --> 00:00:15,438
+En línea, encuadra los labios. La
+aplicación combina imagen y sonido.
+
+5
+00:00:15,458 --> 00:00:19,188
+Para oír los subtítulos, conecta los auriculares.
+
+6
+00:00:19,208 --> 00:00:23,855
+Con Android trece o posterior,
+activa la lectura de subtítulos.
+
+7
+00:00:23,875 --> 00:00:27,897
+Aclara las dudas. Pulsa Detener para terminar.

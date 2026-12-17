@@ -1,0 +1,29 @@
+1
+00:00:00,000 --> 00:00:03,855
+Demana permís per fer servir la càmera i el micròfon.
+
+2
+00:00:03,875 --> 00:00:07,480
+A Configuració, tria l’idioma de la conversa.
+
+3
+00:00:07,500 --> 00:00:11,147
+Prem Inicia i concedeix els dos permisos.
+
+4
+00:00:11,167 --> 00:00:16,022
+En línia, enquadra els llavis.
+L’aplicació combina imatge i so.
+
+5
+00:00:16,042 --> 00:00:19,772
+Per escoltar els subtítols, connecta els auriculars.
+
+6
+00:00:19,792 --> 00:00:24,563
+Amb Android tretze o posterior,
+activa la lectura de subtítols.
+
+7
+00:00:24,583 --> 00:00:27,855
+Confirma els dubtes. Prem Atura per acabar.

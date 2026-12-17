@@ -1,0 +1,29 @@
+1
+00:00:00,000 --> 00:00:04,022
+Demandez la permission d’utiliser la caméra et le micro.
+
+2
+00:00:04,042 --> 00:00:07,480
+Dans les réglages, choisissez la langue parlée.
+
+3
+00:00:07,500 --> 00:00:11,063
+Touchez Démarrer et accordez les deux autorisations.
+
+4
+00:00:11,083 --> 00:00:16,063
+En ligne, cadrez les lèvres.
+L’application associe image et son.
+
+5
+00:00:16,083 --> 00:00:19,563
+Pour écouter les sous-titres, branchez vos écouteurs.
+
+6
+00:00:19,583 --> 00:00:24,188
+Sous Android treize ou plus,
+activez la lecture des sous-titres.
+
+7
+00:00:24,208 --> 00:00:28,313
+Vérifiez les mots incertains. Touchez Arrêter pour finir.

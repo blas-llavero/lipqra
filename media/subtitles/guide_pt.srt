@@ -1,0 +1,28 @@
+1
+00:00:00,000 --> 00:00:03,730
+Peça autorização para usar a câmera e o microfone.
+
+2
+00:00:03,750 --> 00:00:07,188
+Nas configurações, escolha o idioma falado.
+
+3
+00:00:07,208 --> 00:00:10,563
+Toque em Iniciar e permita os dois acessos.
+
+4
+00:00:10,583 --> 00:00:16,188
+No modo online, enquadre os lábios.
+O aplicativo combina imagem e som.
+
+5
+00:00:16,208 --> 00:00:19,438
+Para ouvir as legendas, conecte os fones.
+
+6
+00:00:19,458 --> 00:00:23,897
+No Android treze ou superior, ative a leitura de legendas.
+
+7
+00:00:23,917 --> 00:00:27,688
+Tire as dúvidas. Toque em Parar para encerrar.
