@@ -139,6 +139,17 @@ public class Main extends Activity {
         });
   }
 
+  private void returnFromBrowser() {
+    if (!signing || foreground || isFinishing() || isDestroyed()) return;
+    try {
+      startActivity(
+          new Intent(this, Main.class)
+              .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+    } catch (ActivityNotFoundException | SecurityException ignored) {
+      // The loopback page still offers a manual return on restrictive browsers.
+    }
+  }
+
   void signIn(String id) {
     if (signing) return;
     signing = true;
@@ -150,6 +161,7 @@ public class Main extends Activity {
             plan.login(
                 id,
                 back,
+                () -> handler.post(this::returnFromBrowser),
                 url ->
                     handler.post(
                         () -> {
@@ -158,9 +170,14 @@ public class Main extends Activity {
                               plan.cancelLogin();
                               return;
                             }
-                            startActivity(
+                            // A Custom Tab stays in this task, so CLEAR_TOP can dismiss it.
+                            Intent tab =
                                 new Intent(Intent.ACTION_VIEW, url)
-                                    .addCategory(Intent.CATEGORY_BROWSABLE));
+                                    .addCategory(Intent.CATEGORY_BROWSABLE);
+                            Bundle options = new Bundle();
+                            options.putBinder("android.support.customtabs.extra.SESSION", null);
+                            tab.putExtras(options);
+                            startActivity(tab);
                           } catch (Exception ex) {
                             plan.cancelLogin();
                           }
@@ -173,15 +190,7 @@ public class Main extends Activity {
                   token = "";
                   prefs.edit().putBoolean("review", true).putBoolean("cloud", false).apply();
                   home();
-                  if (!prefs.getBoolean("welcomed", false)) {
-                    prefs.edit().putBoolean("welcomed", true).apply();
-                    new AlertDialog.Builder(this)
-                        .setTitle("ChatGPT")
-                        .setMessage(msg(5))
-                        .setPositiveButton(android.R.string.ok, (d, w) -> settings())
-                        .setNeutralButton(msg(2), (d, w) -> usage())
-                        .show();
-                  } else settings();
+                  settings();
                 });
           } catch (Exception e) {
             accountDone(
@@ -296,6 +305,12 @@ public class Main extends Activity {
               if (status != null) status.setText(unavailable[ui]);
             });
     home();
+    if (Intent.ACTION_MAIN.equals(getIntent().getAction())
+        && !prefs.getBoolean("introShown", false)) {
+      // Mark before launching the landscape player, including when the user skips it.
+      prefs.edit().putBoolean("introShown", true).apply();
+      guide(5);
+    }
   }
 
   LinearLayout group(boolean vertical) {
@@ -353,13 +368,22 @@ public class Main extends Activity {
         });
     LinearLayout bar = group(false);
     root.addView(bar, -1, -2);
+    ImageView logo = new ImageView(this);
+    logo.setImageResource(getResources().getIdentifier("lipqra", "drawable", getPackageName()));
+    logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    bar.addView(logo, dp(52), dp(52));
     TextView title = label("LIPQRA", 22);
+    title.setSingleLine();
+    title.setAutoSizeTextTypeUniformWithConfiguration(
+        12, 22, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
     title.setTypeface(Typeface.DEFAULT_BOLD);
     title.setTextColor(mint);
     cell(bar, title);
     cell(bar, button(t(2), false, v -> settings()));
     status = label("", 14);
-    root.addView(status, -1, -2);
+    LinearLayout info = group(false);
+    root.addView(info, -1, -2);
+    info.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
     stage = new FrameLayout(this);
     stage.setBackgroundColor(0xff081623);
     root.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -392,10 +416,7 @@ public class Main extends Activity {
     else root.addView(caption, -1, -2);
     flip = new SwitchCameraButton(this);
     flip.setOnClickListener(v -> switchCamera());
-    FrameLayout.LayoutParams corner =
-        new FrameLayout.LayoutParams(dp(54), dp(54), Gravity.TOP | Gravity.RIGHT);
-    corner.setMargins(0, dp(12), dp(12), 0);
-    stage.addView(flip, corner);
+    info.addView(flip, dp(50), dp(50));
     refreshLensButton();
     toggle =
         button(

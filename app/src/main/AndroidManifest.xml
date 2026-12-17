@@ -10,7 +10,7 @@
   <intent><action android:name="android.speech.RecognitionService"/></intent>
   <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
  </queries>
- <application android:label="LIPQRA" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar" android:supportsRtl="true">
+ <application android:icon="@mipmap/launcher" android:label="LIPQRA" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar" android:supportsRtl="true">
   <activity android:name=".HelpPlayer" android:exported="false" android:screenOrientation="sensorLandscape"/>
   <activity android:name=".Main" android:launchMode="singleTask" android:exported="true" android:screenOrientation="portrait">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>

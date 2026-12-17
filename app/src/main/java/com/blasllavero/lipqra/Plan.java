@@ -225,7 +225,8 @@ final class Plan {
       profile.put("refresh_token", response.getString("refresh_token"));
   }
 
-  void login(String existing, String back, Consumer<Uri> launch) throws Exception {
+  void login(String existing, String back, Runnable onReturn, Consumer<Uri> launch)
+      throws Exception {
     int id = ++attempt;
     JSONObject old;
     synchronized (LOCK) {
@@ -255,6 +256,7 @@ final class Plan {
         url.appendQueryParameter("id_token_hint", old.getString("id_token"));
       launch.accept(url.build());
       Uri reply = callback(server, state, back);
+      if (id == attempt) onReturn.run();
       String code = reply.getQueryParameter("code"), client = reply.getQueryParameter("client_id");
       require(
           id == attempt

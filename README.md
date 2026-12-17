@@ -1,10 +1,12 @@
+<img src="media/lipqra.svg" width="100" alt="LIPQRA logo">
+
 # LIPQRA
 
 **Lip Interpretation and Processing for Quality Real-time Assistance** is an experimental Android captioning app. It displays speech below or over the camera preview and can read completed captions through headphones. Local recognition uses audio. The optional OpenAI mode also sends a sequence of mouth-area images. A benefit from these images has not yet been measured.
 
 ## Download and install on Android
 
-**APK location** — Use the supplied **LIPQRA-0.1.4-alpha.apk** or open the [Android build runs](https://github.com/blas-llavero/lipqra/actions/workflows/android.yml). On a successful run, sign in, open **Artifacts**, download **LIPQRA-Android** and extract the ZIP. The APK is usually in **Files → Downloads** or the extracted folder under it. A directly downloaded APK normally lands at `/storage/emulated/0/Download/LIPQRA-0.1.4-alpha.apk`.
+**APK location** — Use the supplied **LIPQRA-0.1.5-alpha.apk** or open the [Android build runs](https://github.com/blas-llavero/lipqra/actions/workflows/android.yml). On a successful run, sign in, open **Artifacts**, download **LIPQRA-Android** and extract the ZIP. The APK is usually in **Files → Downloads** or the extracted folder under it. A directly downloaded APK normally lands at `/storage/emulated/0/Download/LIPQRA-0.1.5-alpha.apk`.
 
 1. Use Android 12 or later with a front or rear camera and microphone. Caption playback requires Android 13 or later.
 2. In Files, tap the APK. If prompted, allow installation from this particular app only if you trust the source.
@@ -13,10 +15,12 @@
 
 ## How to use
 
+The first launch after installing or upgrading to 0.1.5 plays the introduction once in your device language, with English as the fallback. Close it with × or Back, or let it finish. Reopen it anytime with **What is the app for?** Clearing app data resets this preference.
+
 1. Ask everyone in view and microphone range for permission. Explain any cloud transmission before enabling it.
 2. In **Settings**, choose the app language and the language being spoken independently. Both default to English. Turn on **Overlay captions** to display the text over the lower edge of the preview.
 3. For the first test leave OpenAI off. Tap **Save** or use **Start** from the main screen. Allow camera and microphone access. On-device recognition requires a compatible Android speech service and the corresponding offline language pack.
-4. Tap the **two circular arrows** at the top right of the preview to switch between the rear and front cameras. You can also choose a camera before tapping Start. The center dot turns mint green for the front camera. The switch is hidden on single-camera devices.
+4. Tap the **two circular arrows** beside the status text above the preview to switch between the rear and front cameras. You can also choose a camera before tapping Start. The center dot turns mint green for the front camera. The switch is hidden on single-camera devices.
 5. Aim at one consenting speaker. In cloud mode keep the lips inside the outlined area. Speak one at a time. Check uncertain names, numbers and instructions with the speaker.
 6. Scroll longer captions as needed. **Stop** clears the screen and releases capture. Leaving the app also stops capture. A request already transmitted cannot be recalled.
 7. **What is the app for?** and **How to use the app** play the [approved help videos](media/README.md) offline in landscape. The player uses the device language with English fallback, independently of the recognition language. Tap the video for playback controls. Use × or Back to close. Capture stops before playback. Tap Start to resume capture afterwards. A text guide with Read aloud is available if playback fails. The films use Android media output, which may be the loudspeaker.
@@ -31,7 +35,7 @@ The app checks the predicted Android route during playback. Wired headphones, US
 
 ## Continue with ChatGPT
 
-1. Open Settings → Continue with ChatGPT. Authorize the open-source client in the system browser. Tap Return to LIPQRA on the local callback page or switch back manually. Keep the app running during sign-in. Use the same device and browser. No API key or private relay is needed for this mode.
+1. Open Settings → Continue with ChatGPT. Authorize the open-source client in the system browser. LIPQRA requests automatic return to Settings when the browser callback matches the pending session. If the browser opens in a separate task or Android blocks the return, tap Return to LIPQRA on the local page. Keep the app running during sign-in. Use the same device and browser. No API key or private relay is needed for this mode.
 2. Choose Review captions with ChatGPT, select the spoken language and save. Before every session, obtain permission from everyone and accept the disclosure. For local-only captions disable both ChatGPT review and OpenAI Realtime.
 3. Frame the lips in the outlined box. Android on-device speech recognition provides the initial caption. For eligible requests, LIPQRA sends the final draft and up to six recent cropped frames directly to OpenAI. Audio stays on the device in this mode. The service uses your ChatGPT plan or credits, subject to eligibility and model access. The first compatible listed model is used. Responses may be delayed or inaccurate. If review is busy the next caption remains local. A failed review never starts the paid relay.
 4. Sign out from Settings to clear the active credentials and attempt remote revocation. Select Continue with ChatGPT to reauthorize an existing registration or add another. Manage usage opens [ChatGPT settings](https://chatgpt.com/settings/usage).
@@ -80,10 +84,10 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 bash build.sh
 # Optional JVM checks download a checksum-pinned JSON test dependency
 bash tests/run.sh
-python3 media/verify.py LIPQRA-0.1.4-alpha.apk
+python3 media/verify.py LIPQRA-0.1.5-alpha.apk
 # Optional tests after creating the server environment above
 server/.venv/bin/python -m pip install httpx
 (cd server && .venv/bin/python -m unittest -v)
 ```
 
-The output is **LIPQRA-0.1.4-alpha.apk** in the project root. Keep the generated test key private. Use protected release signing before public distribution.
+The output is **LIPQRA-0.1.5-alpha.apk** in the project root. Keep the generated test key private. Use protected release signing before public distribution.
