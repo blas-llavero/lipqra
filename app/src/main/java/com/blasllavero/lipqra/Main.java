@@ -117,7 +117,7 @@ public class Main extends Activity {
   }
 
   String mode() {
-    return cloud ? "OpenAI Realtime β" : reviewing ? "ChatGPT" : t(10);
+    return systemSpeech ? "Android" : cloud ? "OpenAI Realtime β" : reviewing ? "ChatGPT" : t(10);
   }
 
   void usage() {
@@ -685,11 +685,18 @@ public class Main extends Activity {
     startSession();
   }
 
+  boolean systemSpeech;
+
   void startSession() {
+    startSession(false);
+  }
+
+  void startSession(boolean system) {
     if (!foreground || active) return;
     active = true;
     int id = ++generation;
-    reviewing = review;
+    systemSpeech = system;
+    reviewing = review && !system;
     toggle.setText(t(4));
     caption.setText("…");
     status.setText(t(16) + " · " + mode() + " · " + language());
@@ -700,7 +707,7 @@ public class Main extends Activity {
     refreshLensButton();
     camera.start();
     if (checkSelfPermission(RECORD_AUDIO) != 0) {
-      reviewing = false;
+      stop();
       status.setText(msg(12));
       caption.setText(msg(12));
       return;
@@ -733,16 +740,29 @@ public class Main extends Activity {
 
   void speechFailure(int id, int code) {
     if (id != generation) return;
-    if (speech != null) {
-      speech.destroy();
-      speech = null;
-    }
-    ++generation;
-    busy = false;
-    reviewing = false;
-    frames.clear();
-    status.setText(msg(6) + " (" + code + ")");
-    caption.setText(msg(6));
+    boolean offer =
+        SpeechPolicy.offer(systemSpeech, code) && SpeechRecognizer.isRecognitionAvailable(this);
+    String reason = msg(code == 12 ? 20 : code == 13 ? 21 : code == 9 ? 12 : 27);
+    String detail = reason + " · " + language() + " (" + code + ")";
+    stop();
+    status.setText(detail);
+    caption.setText(detail + "\n" + t(2) + " → " + t(7));
+    if (!foreground || isFinishing()) return;
+    int stopped = generation;
+    AlertDialog.Builder dialog =
+        new AlertDialog.Builder(this)
+            .setTitle(detail)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setNeutralButton(t(2), (d, w) -> settings());
+    if (offer)
+      dialog
+          .setMessage(msg(22))
+          .setPositiveButton(
+              msg(23),
+              (d, w) -> {
+                if (generation == stopped && foreground && !cloud) startSession(true);
+              });
+    dialog.show();
   }
 
   void finalCaption(int id, String words) {
@@ -796,11 +816,16 @@ public class Main extends Activity {
   }
 
   void listen(int id) {
-    if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+    if (!systemSpeech && !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
       speechFailure(id, SpeechRecognizer.ERROR_CLIENT);
       return;
     }
-    speech = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+    speech =
+        systemSpeech
+            ? SpeechRecognizer.createSpeechRecognizer(this)
+            : SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+    final SpeechRecognizer owner = speech;
+    status.setText(msg(13) + " · " + mode() + " · " + language());
     Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
     intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language());
     intent.putExtra(
@@ -808,11 +833,22 @@ public class Main extends Activity {
     intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
     speech.setRecognitionListener(
         new RecognitionListener() {
-          public void onReadyForSpeech(Bundle b) {}
+          void phase(String label) {
+            if (id == generation && owner == speech)
+              status.setText(label + " · " + mode() + " · " + language());
+          }
 
-          public void onBeginningOfSpeech() {}
+          public void onReadyForSpeech(Bundle b) {
+            phase(t(16));
+          }
 
-          public void onEndOfSpeech() {}
+          public void onBeginningOfSpeech() {
+            phase(msg(24));
+          }
+
+          public void onEndOfSpeech() {
+            phase(msg(25));
+          }
 
           public void onEvent(int n, Bundle b) {}
 
@@ -835,7 +871,7 @@ public class Main extends Activity {
           void restart() {
             handler.postDelayed(
                 () -> {
-                  if (id == generation)
+                  if (id == generation && owner == speech)
                     try {
                       speech.startListening(intent);
                     } catch (Exception e) {
@@ -855,8 +891,17 @@ public class Main extends Activity {
           }
 
           public void onError(int n) {
-            if (n == 6 || n == 7) restart();
-            else speechFailure(id, n);
+            if (id != generation || owner != speech) return;
+            String retry =
+                SpeechPolicy.retry(n, intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE));
+            if (retry != null) {
+              intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, retry);
+              restart();
+            } else if (n == 6 || n == 7) {
+              phase(msg(26));
+              if ("…".contentEquals(caption.getText())) caption.setText(msg(26));
+              restart();
+            } else speechFailure(id, n);
           }
         });
     speech.startListening(intent);
@@ -1006,6 +1051,7 @@ public class Main extends Activity {
   void stop() {
     ++generation;
     active = false;
+    systemSpeech = false;
     busy = false;
     frames.clear();
     reader.stop();

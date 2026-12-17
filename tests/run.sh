@@ -10,3 +10,5 @@ javac -cp "$jar" -d out/tests app/src/main/java/com/blasllavero/lipqra/Identity.
 java -cp "out/tests:$jar" com.blasllavero.lipqra.IdentityTest
 javac -d out/tests app/src/main/java/com/blasllavero/lipqra/LensChoice.java tests/LensChoiceTest.java
 java -cp out/tests com.blasllavero.lipqra.LensChoiceTest
+javac -d out/tests app/src/main/java/com/blasllavero/lipqra/SpeechPolicy.java tests/SpeechPolicyTest.java
+java -ea -cp out/tests com.blasllavero.lipqra.SpeechPolicyTest

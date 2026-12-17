@@ -1,12 +1,21 @@
-<img src="media/lipqra.svg" width="100" alt="LIPQRA logo">
+<p align="center">
+  <img src="media/lipqra.svg" width="24%" alt="LIPQRA logo">
+</p>
 
 # LIPQRA
 
 **Lip Interpretation and Processing for Quality Real-time Assistance** is an experimental Android captioning app. It displays speech below or over the camera preview and can read completed captions through headphones. Local recognition uses audio. The optional OpenAI mode also sends a sequence of mouth-area images. A benefit from these images has not yet been measured.
 
+## Watch in English
+
+| Introduction | How to use LIPQRA |
+| --- | --- |
+| [▶ Watch the introduction](app/src/main/res/raw/purpose_en.mp4) | [▶ Watch the walkthrough](app/src/main/res/raw/guide_en.mp4) |
+| [English subtitles](media/subtitles/purpose_en.srt) | [English subtitles](media/subtitles/guide_en.srt) |
+
 ## Download and install on Android
 
-**APK location** — Use the supplied **LIPQRA-0.1.5-alpha.apk** or open the [Android build runs](https://github.com/blas-llavero/lipqra/actions/workflows/android.yml). On a successful run, sign in, open **Artifacts**, download **LIPQRA-Android** and extract the ZIP. The APK is usually in **Files → Downloads** or the extracted folder under it. A directly downloaded APK normally lands at `/storage/emulated/0/Download/LIPQRA-0.1.5-alpha.apk`.
+**APK location** — Use the supplied **LIPQRA-0.1.6-alpha.apk** or open the [Android build runs](https://github.com/blas-llavero/lipqra/actions/workflows/android.yml). On a successful run, sign in, open **Artifacts**, download **LIPQRA-Android** and extract the ZIP. The APK is usually in **Files → Downloads** or the extracted folder under it. A directly downloaded APK normally lands at `/storage/emulated/0/Download/LIPQRA-0.1.6-alpha.apk`.
 
 1. Use Android 12 or later with a front or rear camera and microphone. Caption playback requires Android 13 or later.
 2. In Files, tap the APK. If prompted, allow installation from this particular app only if you trust the source.
@@ -15,7 +24,7 @@
 
 ## How to use
 
-The first launch after installing or upgrading to 0.1.5 plays the introduction once in your device language, with English as the fallback. Close it with × or Back, or let it finish. Reopen it anytime with **What is the app for?** Clearing app data resets this preference.
+The first launch after a fresh installation plays the introduction once in your device language, with English as the fallback. Close it with × or Back, or let it finish. Reopen it anytime with **What is the app for?** Clearing app data resets this preference.
 
 1. Ask everyone in view and microphone range for permission. Explain any cloud transmission before enabling it.
 2. In **Settings**, choose the app language and the language being spoken independently. Both default to English. Turn on **Overlay captions** to display the text over the lower edge of the preview.
@@ -46,7 +55,7 @@ This experimental implementation follows the [open-source authorization flow](ht
 
 The rear camera is selected on a fresh launch when available. Switching keeps local speech recognition running and clears buffered images. In Realtime mode a partial audio clip is discarded and a new three-second clip starts. Previously sent requests cannot be recalled.
 
-Camera2 preview is independent of speech recognition. If the camera is moving but captions are unavailable, check microphone permission and install a supported on-device language pack. Error 12 means the language is unsupported and 13 means the model is unavailable. A missing service can also prevent local captions. The app retries a stalled camera and hides its last frame when stopped. If preview fails, close other camera apps and tap Start again.
+Camera2 preview is independent of speech recognition. If the camera is moving but captions are unavailable, check microphone permission and install a supported on-device language pack. Error 12 means the language is unsupported and 13 means the model is unavailable. LIPQRA retries without the region code for an unsupported language. If local recognition still fails, capture stops. You can change **Spoken language** or, when offered, allow the default Android speech service for this session only. That service may transmit audio over the internet. This fallback bypasses ChatGPT review and the Realtime relay. For offline use, decline it. Speak audibly and wait for Listening. The speech and processing indicators reflect Android callbacks, not lip detection. The app retries a stalled camera and hides its last frame when stopped. If preview fails, close other camera apps and tap Start again.
 
 ## Optional OpenAI Realtime relay
 
@@ -84,10 +93,10 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 bash build.sh
 # Optional JVM checks download a checksum-pinned JSON test dependency
 bash tests/run.sh
-python3 media/verify.py LIPQRA-0.1.5-alpha.apk
+python3 media/verify.py LIPQRA-0.1.6-alpha.apk
 # Optional tests after creating the server environment above
 server/.venv/bin/python -m pip install httpx
 (cd server && .venv/bin/python -m unittest -v)
 ```
 
-The output is **LIPQRA-0.1.5-alpha.apk** in the project root. Keep the generated test key private. Use protected release signing before public distribution.
+The output is **LIPQRA-0.1.6-alpha.apk** in the project root. Keep the generated test key private. Use protected release signing before public distribution.
