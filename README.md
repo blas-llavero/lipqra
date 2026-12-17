@@ -1,0 +1,70 @@
+# LIPQRA
+
+**Lip Interpretation and Processing for Quality Real-time Assistance** is an experimental Android captioning app. It displays speech below or over the camera preview and can read completed captions through headphones. Local recognition uses audio. The optional OpenAI mode also sends a sequence of mouth-area images. A benefit from these images has not yet been measured.
+
+## Download and install on Android
+
+**APK location** — Use the supplied **LIPQRA-0.1.1-alpha.apk** or open the [Android build runs](https://github.com/blas-llavero/lipqra/actions/workflows/android.yml). On a successful run, sign in, open **Artifacts**, download **LIPQRA-Android** and extract the ZIP. The APK is usually in **Files → Downloads** or the extracted folder under it. A directly downloaded APK normally lands at `/storage/emulated/0/Download/LIPQRA-0.1.1-alpha.apk`.
+
+1. Use Android 12 or later with a rear camera and microphone. Caption playback requires Android 13 or later.
+2. In Files, tap the APK. If prompted, allow installation from this particular app only if you trust the source.
+3. Tap **Install**, then **Open**. Turn off the temporary installation permission afterwards. To relaunch, tap **LIPQRA** in the app drawer.
+4. This alpha uses a test key. Separate build machines generate different keys. Android may require uninstalling an earlier test build, which erases local settings. The package is `io.lipqra`.
+
+## How to use
+
+1. Ask everyone in view and microphone range for permission. Explain any cloud transmission before enabling it.
+2. In **Settings**, choose the app language and the language being spoken independently. Both default to English. Turn on **Overlay captions** to display the text over the lower edge of the preview.
+3. For the first test leave OpenAI off. Tap **Save** or use **Start** from the main screen. Allow camera and microphone access. On-device recognition requires a compatible Android speech service and the corresponding offline language pack.
+4. Aim at one consenting speaker. In cloud mode keep the lips inside the outlined area. Speak one at a time. Check uncertain names, numbers and instructions with the speaker.
+5. Scroll longer captions as needed. **Stop** clears the screen and releases capture. Leaving the app also stops capture. A request already transmitted cannot be recalled.
+6. **What is the app for?** and **How to use the app** open text guides in the device language with English fallback. **Read aloud** uses Android speech synthesis and may use the speaker. Videos await approval and are excluded from this repository.
+
+The ten choices are English, Catalan, Spanish, French, Portuguese, Russian, Arabic, Mandarin Chinese, Hindi and Bengali. Captions follow the spoken language. Device support varies. The layout reserves navigation, gesture and display cutout space.
+
+### Listen to captions
+
+Select your headphones as the media output and verify the destination. Install a local voice for the spoken language. Enable **Read captions through headphones** in Settings and save. This optional feature starts off. It reads completed captions using a synthetic voice. A newer result interrupts unfinished speech to limit lag. Partial results are skipped. The cloud mode adds a three-second capture window plus processing time. Re-enable the setting after a route or voice failure.
+
+The app checks the predicted Android route during playback. Wired headphones, USB headsets, hearing aids, BLE headsets and Bluetooth A2DP are accepted. A2DP can also refer to speakers. Sound may briefly change outputs before disconnection is detected. For sensitive conversations keep voice playback and spoken guides off.
+
+## Optional OpenAI mode
+
+Run the private HTTPS relay below with an independently billed OpenAI API account. A ChatGPT subscription alone does not configure this mode. Keep the provider key on the server. The app code is MIT licensed. The remote service and Android speech implementation may be proprietary.
+
+1. On a private server with Python 3.12 create an environment and install the dependencies. Put the API key and a separate random relay token of at least 32 characters in the server environment. Use a password manager to transfer the relay token to your phone. Never commit secrets.
+
+```bash
+cd server
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+read -rsp 'OpenAI API key ' OPENAI_API_KEY
+read -rsp 'Private relay token ' LIPQRA_TOKEN
+export OPENAI_API_KEY LIPQRA_TOKEN
+python -m uvicorn relay:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+2. Expose POST /caption through a private HTTPS reverse proxy with a trusted certificate, request size and rate limits, restricted access and no body logging. Use one worker. Set spending alerts.
+3. In **Settings**, enable **OpenAI Realtime β**, enter your HTTPS address ending in /caption and your relay token. Tap **Save**, review the disclosure and tap **Start**. The app holds the token in memory only.
+4. Three-second mono PCM16 clips at 24 kHz and up to 18 JPEG crops per clip go to the server and then to OpenAI. Crops may include other details inside the box. Review [data controls](https://developers.openai.com/api/docs/guides/your-data/), [Realtime conversations](https://developers.openai.com/api/docs/guides/realtime-conversations/) and [pricing](https://developers.openai.com/api/docs/pricing/).
+
+## Limitations and validation
+
+The guide is fixed. There is no automatic face tracking, trained silent lip decoder, speaker separation or verified accuracy improvement. Independent clips may cut words. Slow requests can cause skipped clips. Do not rely on captions for critical decisions.
+
+Local build, APK signature and seven tests passed with simulated provider responses. Physical device trials, live API testing and multilingual accuracy evaluation remain pending. Test Stop, leaving the app, Bluetooth disconnect, missing voices, large text and both navigation modes. Use consenting volunteers and reference transcripts to compare word error rates and delay with and without visual context.
+
+## Build from source
+
+Open the root in VS Code. Use Bash, JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.0. On Windows use WSL with the Linux SDK. The script compiles Java, builds DEX, packages text assets, aligns, signs and verifies one APK.
+
+```bash
+export ANDROID_HOME="$HOME/Android/Sdk"
+bash build.sh
+# Optional tests after creating the server environment above
+server/.venv/bin/python -m pip install httpx
+(cd server && .venv/bin/python -m unittest -v)
+```
+
+The output is **LIPQRA-0.1.1-alpha.apk** in the project root. Keep the generated test key private. Use protected release signing before public distribution.

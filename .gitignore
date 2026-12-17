@@ -1,0 +1,17 @@
+out/
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.mp4
+*.wav
+*.webp
+*.png
+*.jpg
+*.mp3
+*.onnx
+*.bin
+.env
+.venv/
+__pycache__/
+review/
