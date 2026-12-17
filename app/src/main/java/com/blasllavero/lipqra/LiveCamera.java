@@ -13,6 +13,29 @@ final class LiveCamera implements TextureView.SurfaceTextureListener {
   private final TextureView view;
   private final Handler main = new Handler(Looper.getMainLooper());
   private final Runnable error;
+  private final boolean front;
+
+  static void detect(android.content.Context context, LensChoice choice) {
+    boolean front = false, rear = false;
+    try {
+      CameraManager manager = context.getSystemService(CameraManager.class);
+      for (String key : manager.getCameraIdList()) {
+        CameraCharacteristics info = manager.getCameraCharacteristics(key);
+        Integer facing = info.get(CameraCharacteristics.LENS_FACING);
+        StreamConfigurationMap map =
+            info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+        if (facing == null || map == null) continue;
+        Size[] sizes = map.getOutputSizes(SurfaceTexture.class);
+        if (sizes == null || sizes.length == 0) continue;
+        rear |= facing == CameraCharacteristics.LENS_FACING_BACK;
+        front |= facing == CameraCharacteristics.LENS_FACING_FRONT;
+      }
+    } catch (Exception ignored) {
+      return;
+    }
+    choice.detect(rear, front);
+  }
+
   private CameraDevice device;
   private CameraCaptureSession session;
   private Surface output;
@@ -27,7 +50,8 @@ final class LiveCamera implements TextureView.SurfaceTextureListener {
   private Size size;
   private int rotation;
 
-  LiveCamera(TextureView view, Runnable error) {
+  LiveCamera(TextureView view, boolean front, Runnable error) {
+    this.front = front;
     this.view = view;
     this.error = error;
     view.setSurfaceTextureListener(this);
@@ -98,7 +122,10 @@ final class LiveCamera implements TextureView.SurfaceTextureListener {
       CameraManager manager = view.getContext().getSystemService(CameraManager.class);
       for (String key : manager.getCameraIdList()) {
         CameraCharacteristics info = manager.getCameraCharacteristics(key);
-        if (!Integer.valueOf(CameraCharacteristics.LENS_FACING_BACK)
+        if (!Integer.valueOf(
+                front
+                    ? CameraCharacteristics.LENS_FACING_FRONT
+                    : CameraCharacteristics.LENS_FACING_BACK)
             .equals(info.get(CameraCharacteristics.LENS_FACING))) continue;
         StreamConfigurationMap map =
             info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
@@ -109,7 +136,7 @@ final class LiveCamera implements TextureView.SurfaceTextureListener {
         for (Size candidate : choices) if (cost(candidate) < cost(size)) size = candidate;
         rotation =
             (info.get(CameraCharacteristics.SENSOR_ORIENTATION)
-                    - view.getDisplay().getRotation() * 90
+                    + (front ? 1 : -1) * view.getDisplay().getRotation() * 90
                     + 360)
                 % 360;
         transform();
@@ -208,6 +235,7 @@ final class LiveCamera implements TextureView.SurfaceTextureListener {
   }
 
   public void onSurfaceTextureUpdated(SurfaceTexture s) {
+    if (!enabled || session == null) return;
     frameAvailable = true;
     lastFrame = SystemClock.elapsedRealtime();
     retries = 0;

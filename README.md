@@ -4,9 +4,9 @@
 
 ## Download and install on Android
 
-**APK location** — Use the supplied **LIPQRA-0.1.3-alpha.apk** or open the [Android build runs](https://github.com/blas-llavero/lipqra/actions/workflows/android.yml). On a successful run, sign in, open **Artifacts**, download **LIPQRA-Android** and extract the ZIP. The APK is usually in **Files → Downloads** or the extracted folder under it. A directly downloaded APK normally lands at `/storage/emulated/0/Download/LIPQRA-0.1.3-alpha.apk`.
+**APK location** — Use the supplied **LIPQRA-0.1.4-alpha.apk** or open the [Android build runs](https://github.com/blas-llavero/lipqra/actions/workflows/android.yml). On a successful run, sign in, open **Artifacts**, download **LIPQRA-Android** and extract the ZIP. The APK is usually in **Files → Downloads** or the extracted folder under it. A directly downloaded APK normally lands at `/storage/emulated/0/Download/LIPQRA-0.1.4-alpha.apk`.
 
-1. Use Android 12 or later with a rear camera and microphone. Caption playback requires Android 13 or later.
+1. Use Android 12 or later with a front or rear camera and microphone. Caption playback requires Android 13 or later.
 2. In Files, tap the APK. If prompted, allow installation from this particular app only if you trust the source.
 3. Tap **Install**, then **Open**. Turn off the temporary installation permission afterwards. To relaunch, tap **LIPQRA** in the app drawer.
 4. This alpha uses a test key. Separate build machines generate different keys. Android may require uninstalling an earlier test build, which erases local settings. This build uses `com.blasllavero.lipqra`. Android treats it as a new installation alongside the earlier `io.lipqra` build. Settings, permissions and sessions do not migrate. Open the new build from the installer to avoid mixing them up.
@@ -16,9 +16,10 @@
 1. Ask everyone in view and microphone range for permission. Explain any cloud transmission before enabling it.
 2. In **Settings**, choose the app language and the language being spoken independently. Both default to English. Turn on **Overlay captions** to display the text over the lower edge of the preview.
 3. For the first test leave OpenAI off. Tap **Save** or use **Start** from the main screen. Allow camera and microphone access. On-device recognition requires a compatible Android speech service and the corresponding offline language pack.
-4. Aim at one consenting speaker. In cloud mode keep the lips inside the outlined area. Speak one at a time. Check uncertain names, numbers and instructions with the speaker.
-5. Scroll longer captions as needed. **Stop** clears the screen and releases capture. Leaving the app also stops capture. A request already transmitted cannot be recalled.
-6. **What is the app for?** and **How to use the app** play the [approved help videos](media/README.md) offline in landscape. The player uses the device language with English fallback, independently of the recognition language. Tap the video for playback controls. Use × or Back to close. Capture stops before playback. Tap Start to resume capture afterwards. A text guide with Read aloud is available if playback fails. The films use Android media output, which may be the loudspeaker.
+4. Tap the **two circular arrows** at the top right of the preview to switch between the rear and front cameras. You can also choose a camera before tapping Start. The center dot turns mint green for the front camera. The switch is hidden on single-camera devices.
+5. Aim at one consenting speaker. In cloud mode keep the lips inside the outlined area. Speak one at a time. Check uncertain names, numbers and instructions with the speaker.
+6. Scroll longer captions as needed. **Stop** clears the screen and releases capture. Leaving the app also stops capture. A request already transmitted cannot be recalled.
+7. **What is the app for?** and **How to use the app** play the [approved help videos](media/README.md) offline in landscape. The player uses the device language with English fallback, independently of the recognition language. Tap the video for playback controls. Use × or Back to close. Capture stops before playback. Tap Start to resume capture afterwards. A text guide with Read aloud is available if playback fails. The films use Android media output, which may be the loudspeaker.
 
 The ten choices are English, Catalan, Spanish, French, Portuguese, Russian, Arabic, Mandarin Chinese, Hindi and Bengali. Captions follow the spoken language. Device support varies. The layout reserves navigation, gesture and display cutout space.
 
@@ -38,6 +39,8 @@ The app checks the predicted Android route during playback. Wired headphones, US
 This experimental implementation follows the [open-source authorization flow](https://developers.openai.com/siwc/token-sharing-open-source/sign-in). A temporary loopback listener bound to 127.0.0.1 receives the browser callback. The return link carries no tokens. Credentials use AES-GCM with an Android Keystore key. The app checks state, nonce, issuer, audience, signature, expiration and plan scopes. It sends streamed Responses requests with storage disabled. A ChatGPT login does not authorize the separate Realtime relay.
 
 ### Camera troubleshooting
+
+The rear camera is selected on a fresh launch when available. Switching keeps local speech recognition running and clears buffered images. In Realtime mode a partial audio clip is discarded and a new three-second clip starts. Previously sent requests cannot be recalled.
 
 Camera2 preview is independent of speech recognition. If the camera is moving but captions are unavailable, check microphone permission and install a supported on-device language pack. Error 12 means the language is unsupported and 13 means the model is unavailable. A missing service can also prevent local captions. The app retries a stalled camera and hides its last frame when stopped. If preview fails, close other camera apps and tap Start again.
 
@@ -77,10 +80,10 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 bash build.sh
 # Optional JVM checks download a checksum-pinned JSON test dependency
 bash tests/run.sh
-python3 media/verify.py LIPQRA-0.1.3-alpha.apk
+python3 media/verify.py LIPQRA-0.1.4-alpha.apk
 # Optional tests after creating the server environment above
 server/.venv/bin/python -m pip install httpx
 (cd server && .venv/bin/python -m unittest -v)
 ```
 
-The output is **LIPQRA-0.1.3-alpha.apk** in the project root. Keep the generated test key private. Use protected release signing before public distribution.
+The output is **LIPQRA-0.1.4-alpha.apk** in the project root. Keep the generated test key private. Use protected release signing before public distribution.

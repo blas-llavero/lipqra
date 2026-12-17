@@ -55,6 +55,56 @@ public class Main extends Activity {
   TextView status, caption;
   Button toggle;
   LiveCamera camera;
+  final LensChoice lens = new LensChoice();
+  SwitchCameraButton flip;
+  FrameLayout stage;
+  Toast lensToast;
+
+  void refreshLensButton() {
+    flip.setVisibility(lens.canSwitch() ? View.VISIBLE : View.GONE);
+    flip.update(msg(lens.front() ? 17 : 16), lens.front());
+  }
+
+  void installPreview() {
+    if (camera != null) {
+      camera.stop();
+      preview.setSurfaceTextureListener(null);
+      ((ViewGroup) preview.getParent()).removeView(preview);
+    }
+    preview = new TextureView(this);
+    preview.setAlpha(0);
+    camera =
+        new LiveCamera(
+            preview,
+            lens.front(),
+            () -> {
+              if (active) {
+                stop();
+                status.setText(msg(7));
+                caption.setText(msg(7));
+              }
+            });
+    stage.addView(preview, 0, new FrameLayout.LayoutParams(-1, -1));
+  }
+
+  void switchCamera() {
+    if (!lens.switchLens()) return;
+    frames.clear();
+    captionSequence++;
+    busy = false;
+    // A fresh TextureView prevents a queued frame from the old sensor being sampled.
+    installPreview();
+    refreshLensButton();
+    flip.animate().rotationBy(180f).setDuration(250).start();
+    if (lensToast != null) lensToast.cancel();
+    lensToast = Toast.makeText(this, msg(lens.front() ? 18 : 19), Toast.LENGTH_SHORT);
+    lensToast.show();
+    if (active) {
+      if (reviewing || cloud) status.setText(t(16) + " · " + mode() + " · " + language());
+      camera.start();
+    }
+  }
+
   Plan plan;
   boolean review, reviewing, signing;
   int captionSequence;
@@ -310,22 +360,11 @@ public class Main extends Activity {
     cell(bar, button(t(2), false, v -> settings()));
     status = label("", 14);
     root.addView(status, -1, -2);
-    FrameLayout stage = new FrameLayout(this);
+    stage = new FrameLayout(this);
     stage.setBackgroundColor(0xff081623);
     root.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
-    preview = new TextureView(this);
-    preview.setAlpha(0);
-    camera =
-        new LiveCamera(
-            preview,
-            () -> {
-              if (active) {
-                stop();
-                status.setText(msg(7));
-                caption.setText(msg(7));
-              }
-            });
-    stage.addView(preview, -1, -1);
+    LiveCamera.detect(this, lens);
+    installPreview();
     if (cloud || review)
       stage.addView(
           new View(this) {
@@ -351,6 +390,13 @@ public class Main extends Activity {
     caption.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     if (overlay) stage.addView(caption, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
     else root.addView(caption, -1, -2);
+    flip = new SwitchCameraButton(this);
+    flip.setOnClickListener(v -> switchCamera());
+    FrameLayout.LayoutParams corner =
+        new FrameLayout.LayoutParams(dp(54), dp(54), Gravity.TOP | Gravity.RIGHT);
+    corner.setMargins(0, dp(12), dp(12), 0);
+    stage.addView(flip, corner);
+    refreshLensButton();
     toggle =
         button(
             t(3),
@@ -627,6 +673,10 @@ public class Main extends Activity {
     caption.setText("…");
     status.setText(t(16) + " · " + mode() + " · " + language());
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    boolean wasFront = lens.front();
+    LiveCamera.detect(this, lens);
+    if (wasFront != lens.front()) installPreview();
+    refreshLensButton();
     camera.start();
     if (checkSelfPermission(RECORD_AUDIO) != 0) {
       reviewing = false;
@@ -675,6 +725,7 @@ public class Main extends Activity {
   }
 
   void finalCaption(int id, String words) {
+    int revision = lens.revision();
     int seq = ++captionSequence;
     if (!reviewing || busy || frames.isEmpty()) {
       display(words, true);
@@ -691,10 +742,12 @@ public class Main extends Activity {
     uploads.submit(
         () -> {
           try {
-            String corrected = plan.analyze(images, words, lang, () -> id == generation);
+            String corrected =
+                plan.analyze(
+                    images, words, lang, () -> id == generation && revision == lens.revision());
             handler.post(
                 () -> {
-                  if (id == generation) {
+                  if (id == generation && revision == lens.revision()) {
                     busy = false;
                     status.setText(msg(10) + " · " + lang);
                     if (seq == captionSequence) display(corrected, true);
@@ -703,7 +756,7 @@ public class Main extends Activity {
           } catch (Exception e) {
             handler.post(
                 () -> {
-                  if (id == generation) {
+                  if (id == generation && revision == lens.revision()) {
                     busy = false;
                     reviewing = false;
                     frames.clear();
@@ -823,16 +876,23 @@ public class Main extends Activity {
               MediaRecorder.AudioSource.VOICE_RECOGNITION, 24000, 16, 2, Math.max(min * 2, 48000));
       mic.startRecording();
       while (generation == id) {
+        int revision = lens.revision();
         byte[] audio = new byte[144000];
         int pos = 0;
         while (pos < audio.length && generation == id) {
           int n = mic.read(audio, pos, Math.min(4800, audio.length - pos));
           if (n <= 0) throw new IOException();
+          if (revision != lens.revision()) {
+            revision = lens.revision();
+            pos = 0;
+            continue;
+          }
           pos += n;
         }
+        final int clipLens = revision;
         handler.post(
             () -> {
-              if (id != generation) return;
+              if (id != generation || clipLens != lens.revision()) return;
               ArrayList<String> batch = new ArrayList<>(frames);
               frames.clear();
               if (batch.isEmpty() || busy) {
@@ -841,7 +901,7 @@ public class Main extends Activity {
               }
               busy = true;
               String access = token, lang = language(), url = prefs.getString("url", "");
-              uploads.submit(() -> upload(id, audio, batch, access, lang, url));
+              uploads.submit(() -> upload(id, audio, batch, access, lang, url, clipLens));
             });
       }
     } catch (Exception e) {
@@ -851,10 +911,17 @@ public class Main extends Activity {
     }
   }
 
-  void upload(int id, byte[] audio, List<String> images, String access, String lang, String url) {
+  void upload(
+      int id,
+      byte[] audio,
+      List<String> images,
+      String access,
+      String lang,
+      String url,
+      int clipLens) {
     HttpURLConnection conn = null;
     try {
-      if (id != generation) return;
+      if (id != generation || clipLens != lens.revision()) return;
       JSONObject body =
           new JSONObject()
               .put("language", lang)
@@ -869,7 +936,7 @@ public class Main extends Activity {
       conn.setDoOutput(true);
       conn.setRequestProperty("Content-Type", "application/json");
       conn.setRequestProperty("Authorization", "Bearer " + access);
-      if (id != generation) return;
+      if (id != generation || clipLens != lens.revision()) return;
       try (OutputStream out = conn.getOutputStream()) {
         out.write(body.toString().getBytes("UTF-8"));
       }
@@ -878,20 +945,23 @@ public class Main extends Activity {
         String line = new JSONObject(r.readLine()).getString("caption");
         handler.post(
             () -> {
-              if (id == generation) {
+              if (id == generation && clipLens == lens.revision()) {
                 status.setText("OpenAI β · " + lang);
                 display(line, true);
               }
             });
       }
     } catch (Exception e) {
-      handler.post(() -> fail(id));
+      handler.post(
+          () -> {
+            if (clipLens == lens.revision()) fail(id);
+          });
     } finally {
       if (conn != null) conn.disconnect();
       pending = null;
       handler.post(
           () -> {
-            if (id == generation) busy = false;
+            if (id == generation && clipLens == lens.revision()) busy = false;
           });
     }
   }
