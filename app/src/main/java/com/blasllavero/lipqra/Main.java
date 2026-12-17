@@ -1,4 +1,4 @@
-package io.lipqra;
+package com.blasllavero.lipqra;
 
 import static android.Manifest.permission.*;
 
@@ -6,8 +6,8 @@ import android.app.*;
 import android.content.*;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
-import android.hardware.Camera;
 import android.media.*;
+import android.net.Uri;
 import android.os.*;
 import android.speech.*;
 import android.speech.tts.TextToSpeech;
@@ -54,7 +54,145 @@ public class Main extends Activity {
   TextureView preview;
   TextView status, caption;
   Button toggle;
-  Camera camera;
+  LiveCamera camera;
+  Plan plan;
+  boolean review, reviewing, signing;
+  int captionSequence;
+  Runnable afterLogin;
+  final ArrayList<String[]> messages = new ArrayList<>();
+  final ExecutorService auth = Executors.newSingleThreadExecutor();
+
+  String msg(int i) {
+    return messages.get(ui)[i];
+  }
+
+  String mode() {
+    return cloud ? "OpenAI Realtime β" : reviewing ? "ChatGPT" : t(10);
+  }
+
+  void usage() {
+    try {
+      startActivity(
+          new Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/settings/usage")));
+    } catch (Exception e) {
+      status.setText(msg(8));
+    }
+  }
+
+  void accountDone(Runnable result) {
+    handler.post(
+        () -> {
+          if (isDestroyed() || isFinishing()) return;
+          signing = false;
+          if (foreground) result.run();
+          else afterLogin = result;
+        });
+  }
+
+  void signIn(String id) {
+    if (signing) return;
+    signing = true;
+    status.setText(msg(13));
+    String back = msg(3);
+    auth.submit(
+        () -> {
+          try {
+            plan.login(
+                id,
+                back,
+                url ->
+                    handler.post(
+                        () -> {
+                          try {
+                            if (isDestroyed() || isFinishing()) {
+                              plan.cancelLogin();
+                              return;
+                            }
+                            startActivity(
+                                new Intent(Intent.ACTION_VIEW, url)
+                                    .addCategory(Intent.CATEGORY_BROWSABLE));
+                          } catch (Exception ex) {
+                            plan.cancelLogin();
+                          }
+                        }));
+            accountDone(
+                () -> {
+                  stop();
+                  review = true;
+                  cloud = false;
+                  token = "";
+                  prefs.edit().putBoolean("review", true).putBoolean("cloud", false).apply();
+                  home();
+                  if (!prefs.getBoolean("welcomed", false)) {
+                    prefs.edit().putBoolean("welcomed", true).apply();
+                    new AlertDialog.Builder(this)
+                        .setTitle("ChatGPT")
+                        .setMessage(msg(5))
+                        .setPositiveButton(android.R.string.ok, (d, w) -> settings())
+                        .setNeutralButton(msg(2), (d, w) -> usage())
+                        .show();
+                  } else settings();
+                });
+          } catch (Exception e) {
+            accountDone(
+                () -> {
+                  status.setText(msg(8));
+                  caption.setText(msg(8));
+                });
+          }
+        });
+  }
+
+  void chooseAccount() {
+    if (signing) {
+      plan.cancelLogin();
+      return;
+    }
+    signing = true;
+    auth.submit(
+        () -> {
+          try {
+            Map<String, String> profiles = plan.accounts();
+            accountDone(
+                () -> {
+                  if (profiles.isEmpty()) {
+                    signIn("");
+                    return;
+                  }
+                  List<String> ids = new ArrayList<>(profiles.keySet());
+                  List<String> options = new ArrayList<>(profiles.values());
+                  options.add(msg(14));
+                  new AlertDialog.Builder(this)
+                      .setTitle(msg(0))
+                      .setItems(
+                          options.toArray(new String[0]),
+                          (d, i) -> signIn(i < ids.size() ? ids.get(i) : ""))
+                      .show();
+                });
+          } catch (Exception e) {
+            accountDone(() -> status.setText(msg(8)));
+          }
+        });
+  }
+
+  void signOut() {
+    String id = plan.active();
+    review = false;
+    reviewing = false;
+    prefs.edit().putBoolean("review", false).apply();
+    plan.select("");
+    ready();
+    auth.submit(
+        () -> {
+          boolean ok = false;
+          try {
+            ok = plan.logout(id);
+          } catch (Exception ignored) {
+          }
+          if (!ok) handler.post(() -> status.setText(msg(9)));
+        });
+  }
+
   SpeechRecognizer speech;
   TextToSpeech voice;
   CaptionVoice reader;
@@ -83,7 +221,16 @@ public class Main extends Activity {
     } catch (IOException e) {
       throw new IllegalStateException(e);
     }
+    try (BufferedReader r =
+        new BufferedReader(new InputStreamReader(getAssets().open("messages.txt"), "UTF-8"))) {
+      String line;
+      while ((line = r.readLine()) != null) messages.add(line.split("\\|"));
+    } catch (IOException e) {
+      throw new IllegalStateException(e);
+    }
     prefs = getPreferences(0);
+    plan = new Plan(this);
+    review = !plan.active().isEmpty() && prefs.getBoolean("review", false);
     ui = prefs.getInt("ui", 0);
     spoken = prefs.getInt("spoken", 0);
     cloud = prefs.getBoolean("cloud", false);
@@ -167,8 +314,19 @@ public class Main extends Activity {
     stage.setBackgroundColor(0xff081623);
     root.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
     preview = new TextureView(this);
+    preview.setAlpha(0);
+    camera =
+        new LiveCamera(
+            preview,
+            () -> {
+              if (active) {
+                stop();
+                status.setText(msg(7));
+                caption.setText(msg(7));
+              }
+            });
     stage.addView(preview, -1, -1);
-    if (cloud)
+    if (cloud || review)
       stage.addView(
           new View(this) {
             protected void onDraw(Canvas c) {
@@ -212,7 +370,7 @@ public class Main extends Activity {
   }
 
   void ready() {
-    status.setText(labels.get(spoken)[1] + " · " + (cloud ? "OpenAI β" : t(10)));
+    status.setText(labels.get(spoken)[1] + " · " + (review ? "ChatGPT" : mode()));
     caption.setText(t(13));
     toggle.setText(t(3));
   }
@@ -290,6 +448,29 @@ public class Main extends Activity {
     ScrollView scroll = new ScrollView(this);
     LinearLayout l = group(true);
     scroll.addView(l);
+    boolean signed = !plan.active().isEmpty();
+    Button login = button(signing ? getString(android.R.string.cancel) : msg(0), true, null);
+    l.addView(login, -1, -2);
+    TextView identity = label(msg(10), 14);
+    Button logout = button(msg(1), false, null);
+    CheckBox inspect = new CheckBox(this);
+    inspect.setChecked(review && signed);
+    inspect.setText(msg(4));
+    if (signed) {
+      l.addView(identity, -1, -2);
+      l.addView(inspect, -1, -2);
+      auth.submit(
+          () -> {
+            try {
+              String account = plan.accounts().get(plan.active());
+              if (account != null) handler.post(() -> identity.setText(msg(10) + " · " + account));
+            } catch (Exception ignored) {
+            }
+          });
+      l.addView(logout, -1, -2);
+    }
+    l.addView(label(msg(5), 14), -1, -2);
+    l.addView(button(msg(2), false, v -> usage()), -1, -2);
     Spinner a = languages(ui), b = languages(spoken);
     l.addView(label(t(8), 16));
     l.addView(a, -1, -2);
@@ -302,7 +483,15 @@ public class Main extends Activity {
     LinearLayout net = group(true);
     l.addView(net, -1, -2);
     net.setVisibility(cloud ? 0 : 8);
-    online.setOnCheckedChangeListener((v, on) -> net.setVisibility(on ? 0 : 8));
+    online.setOnCheckedChangeListener(
+        (v, on) -> {
+          net.setVisibility(on ? 0 : 8);
+          if (on) inspect.setChecked(false);
+        });
+    inspect.setOnCheckedChangeListener(
+        (v, on) -> {
+          if (on) online.setChecked(false);
+        });
     net.addView(label(t(11), 15));
     EditText url = new EditText(this);
     url.setHint("https://…/caption");
@@ -333,6 +522,21 @@ public class Main extends Activity {
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(t(19), null)
             .show();
+    login.setOnClickListener(
+        v -> {
+          ui = a.getSelectedItemPosition();
+          spoken = b.getSelectedItemPosition();
+          prefs.edit().putInt("ui", ui).putInt("spoken", spoken).apply();
+          dialog.dismiss();
+          home();
+          chooseAccount();
+        });
+    logout.setOnClickListener(
+        v -> {
+          dialog.dismiss();
+          signOut();
+          home();
+        });
     dialog
         .getButton(-1)
         .setOnClickListener(
@@ -354,6 +558,8 @@ public class Main extends Activity {
               ui = a.getSelectedItemPosition();
               spoken = b.getSelectedItemPosition();
               cloud = online.isChecked();
+              review = !cloud && inspect.isChecked() && !plan.active().isEmpty();
+              prefs.edit().putBoolean("review", review).apply();
               overlay = over.isChecked();
               readCaptions = read.isChecked();
               token = cloud ? value : "";
@@ -373,6 +579,19 @@ public class Main extends Activity {
   }
 
   void begin() {
+    if (signing) {
+      status.setText(msg(13));
+      return;
+    }
+    if (review) {
+      new AlertDialog.Builder(this)
+          .setTitle(msg(10))
+          .setMessage(msg(5))
+          .setNegativeButton(android.R.string.cancel, null)
+          .setPositiveButton(t(3), (d, w) -> start())
+          .show();
+      return;
+    }
     if (!cloud) {
       start();
       return;
@@ -396,62 +615,42 @@ public class Main extends Activity {
         requestPermissions(permissions, 12);
         return;
       }
-    if (!preview.isAvailable() || preview.getWidth() == 0 || preview.getHeight() == 0) {
-      int id = generation;
-      handler.postDelayed(
-          () -> {
-            if (id == generation) start();
-          },
-          150);
-      return;
-    }
+    startSession();
+  }
+
+  void startSession() {
+    if (!foreground || active) return;
     active = true;
     int id = ++generation;
+    reviewing = review;
     toggle.setText(t(4));
     caption.setText("…");
-    status.setText(t(16) + " · " + (cloud ? "OpenAI β" : t(10)) + " · " + language());
-    try {
-      Camera.CameraInfo info = new Camera.CameraInfo();
-      for (int i = 0; i < Camera.getNumberOfCameras(); i++) {
-        Camera.getCameraInfo(i, info);
-        if (info.facing == 0) {
-          camera = Camera.open(i);
-          break;
-        }
-      }
-      if (camera == null) throw new IOException();
-      int rotation = (info.orientation - getDisplay().getRotation() * 90 + 360) % 360;
-      camera.setDisplayOrientation(rotation);
-      Camera.Parameters params = camera.getParameters();
-      if (params.getSupportedFocusModes().contains("continuous-video"))
-        params.setFocusMode("continuous-video");
-      camera.setParameters(params);
-      Camera.Size size = params.getPreviewSize();
-      float ratio =
-          rotation % 180 == 0 ? (float) size.width / size.height : (float) size.height / size.width;
-      int w = preview.getWidth(), h = preview.getHeight();
-      float scale = ratio * h / w;
-      Matrix m = new Matrix();
-      m.setScale(Math.max(1, scale), Math.max(1, 1 / scale), w / 2f, h / 2f);
-      preview.setTransform(m);
-      camera.setPreviewTexture(preview.getSurfaceTexture());
-      camera.startPreview();
-      getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-      if (cloud) {
-        sample(id);
-        new Thread(() -> record(id)).start();
-      } else listen(id);
-    } catch (Exception e) {
-      fail(id);
+    status.setText(t(16) + " · " + mode() + " · " + language());
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    camera.start();
+    if (checkSelfPermission(RECORD_AUDIO) != 0) {
+      reviewing = false;
+      status.setText(msg(12));
+      caption.setText(msg(12));
+      return;
     }
+    if (cloud || reviewing) sample(id);
+    if (cloud) new Thread(() -> record(id)).start();
+    else
+      try {
+        listen(id);
+      } catch (Exception e) {
+        speechFailure(id, SpeechRecognizer.ERROR_CLIENT);
+      }
   }
 
   public void onRequestPermissionsResult(int code, String[] p, int[] result) {
     super.onRequestPermissionsResult(code, p, result);
-    if (result.length == 2 && result[0] == 0 && result[1] == 0) {
-      if (foreground) start();
+    if (code != 12) return;
+    if (checkSelfPermission(CAMERA) == 0) {
+      if (foreground) startSession();
       else resumeAfterGrant = true;
-    } else status.setText(t(15));
+    } else status.setText(msg(12));
   }
 
   void display(String words, boolean complete) {
@@ -461,9 +660,70 @@ public class Main extends Activity {
     if (complete && active && readCaptions) reader.say(words, language());
   }
 
+  void speechFailure(int id, int code) {
+    if (id != generation) return;
+    if (speech != null) {
+      speech.destroy();
+      speech = null;
+    }
+    ++generation;
+    busy = false;
+    reviewing = false;
+    frames.clear();
+    status.setText(msg(6) + " (" + code + ")");
+    caption.setText(msg(6));
+  }
+
+  void finalCaption(int id, String words) {
+    int seq = ++captionSequence;
+    if (!reviewing || busy || frames.isEmpty()) {
+      display(words, true);
+      return;
+    }
+    List<String> images = new ArrayList<>();
+    int count = Math.min(6, frames.size());
+    for (int i = 0; i < count; i++) images.add(frames.get((i + 1) * frames.size() / count - 1));
+    frames.clear();
+    busy = true;
+    String lang = language();
+    display(words, false);
+    status.setText("ChatGPT · " + msg(13));
+    uploads.submit(
+        () -> {
+          try {
+            String corrected = plan.analyze(images, words, lang, () -> id == generation);
+            handler.post(
+                () -> {
+                  if (id == generation) {
+                    busy = false;
+                    status.setText(msg(10) + " · " + lang);
+                    if (seq == captionSequence) display(corrected, true);
+                  }
+                });
+          } catch (Exception e) {
+            handler.post(
+                () -> {
+                  if (id == generation) {
+                    busy = false;
+                    reviewing = false;
+                    frames.clear();
+                    if (seq == captionSequence) display(words, true);
+                    status.setText(msg(15) + " · " + msg(e instanceof Plan.Limit ? 11 : 8));
+                    if (e instanceof Plan.Limit && foreground)
+                      new AlertDialog.Builder(this)
+                          .setMessage(msg(11))
+                          .setPositiveButton(msg(2), (d, w) -> usage())
+                          .setNegativeButton(android.R.string.cancel, null)
+                          .show();
+                  }
+                });
+          }
+        });
+  }
+
   void listen(int id) {
     if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-      fail(id);
+      speechFailure(id, SpeechRecognizer.ERROR_CLIENT);
       return;
     }
     speech = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
@@ -489,7 +749,13 @@ public class Main extends Activity {
           void show(Bundle b, boolean complete) {
             if (id != generation || b == null) return;
             ArrayList<String> words = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-            if (words != null && !words.isEmpty()) display(words.get(0), complete);
+            if (words != null && !words.isEmpty() && !words.get(0).trim().isEmpty()) {
+              if (complete) finalCaption(id, words.get(0));
+              else {
+                captionSequence++;
+                display(words.get(0), false);
+              }
+            }
           }
 
           void restart() {
@@ -499,7 +765,7 @@ public class Main extends Activity {
                     try {
                       speech.startListening(intent);
                     } catch (Exception e) {
-                      fail(id);
+                      speechFailure(id, SpeechRecognizer.ERROR_CLIENT);
                     }
                 },
                 350);
@@ -516,7 +782,7 @@ public class Main extends Activity {
 
           public void onError(int n) {
             if (n == 6 || n == 7) restart();
-            else fail(id);
+            else speechFailure(id, n);
           }
         });
     speech.startListening(intent);
@@ -524,10 +790,14 @@ public class Main extends Activity {
 
   // Take only the centered crop indicated in the camera view.
   void sample(int id) {
-    if (generation != id) return;
+    if (generation != id || (!cloud && !reviewing)) return;
+    if (!preview.isAvailable() || preview.getWidth() == 0 || preview.getHeight() == 0) {
+      handler.postDelayed(() -> sample(id), 150);
+      return;
+    }
     try {
       int h = Math.max(8, 8 * Math.round(40f * preview.getHeight() / preview.getWidth()));
-      Bitmap frame = preview.getBitmap(320, h);
+      Bitmap frame = camera.hasFrame() ? preview.getBitmap(320, h) : null;
       if (frame != null) {
         Bitmap crop = Bitmap.createBitmap(frame, 80, h * 3 / 8, 160, h / 4);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -628,8 +898,17 @@ public class Main extends Activity {
 
   void fail(int id) {
     if (id == generation) {
-      stop();
+      // End recording and remote requests but keep the live preview until Stop.
+      ++generation;
+      busy = false;
+      reviewing = false;
+      frames.clear();
+      if (speech != null) {
+        speech.destroy();
+        speech = null;
+      }
       status.setText(t(15));
+      caption.setText(t(15));
     }
   }
 
@@ -644,10 +923,10 @@ public class Main extends Activity {
       speech.destroy();
       speech = null;
     }
-    if (camera != null) {
-      camera.release();
-      camera = null;
-    }
+    if (camera != null) camera.stop();
+    reviewing = false;
+    HttpURLConnection reviewConnection = plan.inference;
+    if (reviewConnection != null) new Thread(reviewConnection::disconnect).start();
     HttpURLConnection c = pending;
     if (c != null) new Thread(c::disconnect).start();
     getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -657,9 +936,14 @@ public class Main extends Activity {
   protected void onResume() {
     super.onResume();
     foreground = true;
+    if (afterLogin != null) {
+      Runnable task = afterLogin;
+      afterLogin = null;
+      task.run();
+    }
     if (resumeAfterGrant) {
       resumeAfterGrant = false;
-      start();
+      startSession();
     }
   }
 
@@ -670,6 +954,8 @@ public class Main extends Activity {
   }
 
   protected void onDestroy() {
+    plan.cancelLogin();
+    auth.shutdownNow();
     uploads.shutdownNow();
     reader.close();
     voice.shutdown();

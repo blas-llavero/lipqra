@@ -1,4 +1,4 @@
-package io.lipqra;
+package com.blasllavero.lipqra;
 
 import android.app.Activity;
 import android.content.Intent;

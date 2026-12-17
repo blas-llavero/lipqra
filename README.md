@@ -4,12 +4,12 @@
 
 ## Download and install on Android
 
-**APK location** — Use the supplied **LIPQRA-0.1.2-alpha.apk** or open the [Android build runs](https://github.com/blas-llavero/lipqra/actions/workflows/android.yml). On a successful run, sign in, open **Artifacts**, download **LIPQRA-Android** and extract the ZIP. The APK is usually in **Files → Downloads** or the extracted folder under it. A directly downloaded APK normally lands at `/storage/emulated/0/Download/LIPQRA-0.1.2-alpha.apk`.
+**APK location** — Use the supplied **LIPQRA-0.1.3-alpha.apk** or open the [Android build runs](https://github.com/blas-llavero/lipqra/actions/workflows/android.yml). On a successful run, sign in, open **Artifacts**, download **LIPQRA-Android** and extract the ZIP. The APK is usually in **Files → Downloads** or the extracted folder under it. A directly downloaded APK normally lands at `/storage/emulated/0/Download/LIPQRA-0.1.3-alpha.apk`.
 
 1. Use Android 12 or later with a rear camera and microphone. Caption playback requires Android 13 or later.
 2. In Files, tap the APK. If prompted, allow installation from this particular app only if you trust the source.
 3. Tap **Install**, then **Open**. Turn off the temporary installation permission afterwards. To relaunch, tap **LIPQRA** in the app drawer.
-4. This alpha uses a test key. Separate build machines generate different keys. Android may require uninstalling an earlier test build, which erases local settings. The package is `io.lipqra`.
+4. This alpha uses a test key. Separate build machines generate different keys. Android may require uninstalling an earlier test build, which erases local settings. This build uses `com.blasllavero.lipqra`. Android treats it as a new installation alongside the earlier `io.lipqra` build. Settings, permissions and sessions do not migrate. Open the new build from the installer to avoid mixing them up.
 
 ## How to use
 
@@ -28,9 +28,22 @@ Select your headphones as the media output and verify the destination. Install a
 
 The app checks the predicted Android route during playback. Wired headphones, USB headsets, hearing aids, BLE headsets and Bluetooth A2DP are accepted. A2DP can also refer to speakers. Sound may briefly change outputs before disconnection is detected. For sensitive conversations keep voice playback and spoken guides off.
 
-## Optional OpenAI mode
+## Continue with ChatGPT
 
-Run the private HTTPS relay below with an independently billed OpenAI API account. A ChatGPT subscription alone does not configure this mode. Keep the provider key on the server. The app code is MIT licensed. The remote service and Android speech implementation may be proprietary.
+1. Open Settings → Continue with ChatGPT. Authorize the open-source client in the system browser. Tap Return to LIPQRA on the local callback page or switch back manually. Keep the app running during sign-in. Use the same device and browser. No API key or private relay is needed for this mode.
+2. Choose Review captions with ChatGPT, select the spoken language and save. Before every session, obtain permission from everyone and accept the disclosure. For local-only captions disable both ChatGPT review and OpenAI Realtime.
+3. Frame the lips in the outlined box. Android on-device speech recognition provides the initial caption. For eligible requests, LIPQRA sends the final draft and up to six recent cropped frames directly to OpenAI. Audio stays on the device in this mode. The service uses your ChatGPT plan or credits, subject to eligibility and model access. The first compatible listed model is used. Responses may be delayed or inaccurate. If review is busy the next caption remains local. A failed review never starts the paid relay.
+4. Sign out from Settings to clear the active credentials and attempt remote revocation. Select Continue with ChatGPT to reauthorize an existing registration or add another. Manage usage opens [ChatGPT settings](https://chatgpt.com/settings/usage).
+
+This experimental implementation follows the [open-source authorization flow](https://developers.openai.com/siwc/token-sharing-open-source/sign-in). A temporary loopback listener bound to 127.0.0.1 receives the browser callback. The return link carries no tokens. Credentials use AES-GCM with an Android Keystore key. The app checks state, nonce, issuer, audience, signature, expiration and plan scopes. It sends streamed Responses requests with storage disabled. A ChatGPT login does not authorize the separate Realtime relay.
+
+### Camera troubleshooting
+
+Camera2 preview is independent of speech recognition. If the camera is moving but captions are unavailable, check microphone permission and install a supported on-device language pack. Error 12 means the language is unsupported and 13 means the model is unavailable. A missing service can also prevent local captions. The app retries a stalled camera and hides its last frame when stopped. If preview fails, close other camera apps and tap Start again.
+
+## Optional OpenAI Realtime relay
+
+Run the private HTTPS relay below with an independently billed OpenAI API account. A ChatGPT subscription alone does not configure this separately billed mode. Keep the provider key on the server. The app code is MIT licensed. The remote service and Android speech implementation may be proprietary.
 
 1. On a private server with Python 3.12 create an environment and install the dependencies. Put the API key and a separate random relay token of at least 32 characters in the server environment. Use a password manager to transfer the relay token to your phone. Never commit secrets.
 
@@ -53,7 +66,7 @@ python -m uvicorn relay:app --host 127.0.0.1 --port 8000 --no-access-log
 
 The guide is fixed. There is no automatic face tracking, trained silent lip decoder, speaker separation or verified accuracy improvement. Independent clips may cut words. Slow requests can cause skipped clips. Do not rely on captions for critical decisions.
 
-Local build, APK signature and seven tests passed with simulated provider responses. Physical device trials, live API testing and multilingual accuracy evaluation remain pending. Test Stop, leaving the app, Bluetooth disconnect, missing voices, large text and both navigation modes. Use consenting volunteers and reference transcripts to compare word error rates and delay with and without visual context.
+Local build, APK signature and seven tests passed with simulated provider responses. The JVM suite also checks PKCE and synthetic signed identity tokens. Physical device trials, live ChatGPT sign-in, live API testing and multilingual accuracy evaluation remain pending. Test Stop, leaving the app, Bluetooth disconnect, missing voices, large text and both navigation modes. Use consenting volunteers and reference transcripts to compare word error rates and delay with and without visual context.
 
 ## Build from source
 
@@ -62,10 +75,12 @@ Open the root in VS Code. Use Bash, JDK 17, zip, Android SDK Platform 35 and Bui
 ```bash
 export ANDROID_HOME="$HOME/Android/Sdk"
 bash build.sh
-python3 media/verify.py LIPQRA-0.1.2-alpha.apk
+# Optional JVM checks download a checksum-pinned JSON test dependency
+bash tests/run.sh
+python3 media/verify.py LIPQRA-0.1.3-alpha.apk
 # Optional tests after creating the server environment above
 server/.venv/bin/python -m pip install httpx
 (cd server && .venv/bin/python -m unittest -v)
 ```
 
-The output is **LIPQRA-0.1.2-alpha.apk** in the project root. Keep the generated test key private. Use protected release signing before public distribution.
+The output is **LIPQRA-0.1.3-alpha.apk** in the project root. Keep the generated test key private. Use protected release signing before public distribution.
